@@ -11,7 +11,7 @@ Celá aplikácia je statické HTML + JavaScript, nepotrebuje server ani Python.
 
 ### A. Priamo v prehliadači (odporúčané)
 
-Otvor **https://&lt;používateľ&gt;.github.io/mermaid-editor-web/** (najlepšie v Chrome alebo Edge).
+Otvor **https://radovargic.github.io/mermaid-editor-web/** (najlepšie v Chrome alebo Edge).
 
 Inštalácia ako aplikácia do Docku a Spotlightu:
 
