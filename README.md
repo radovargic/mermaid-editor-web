@@ -38,6 +38,14 @@ An app installed this way also works offline.
 
 The app opens the editor in its own Google Chrome or Microsoft Edge window, otherwise in the default browser.
 
+## Drawing on the canvas
+
+- **Double-click on empty canvas** creates a node; **drag from the dot** at a node (or Shift + drag a node) creates a link – dropping it on empty space creates a new linked node.
+- **Double-click a node or a link** edits its text right on the canvas; new nodes open for typing immediately.
+  **Enter** = done, **Shift+Enter** = new line, **Esc** = cancel; **Enter** on a selected item opens the text box too.
+- Shape, color, link type and direction are set in the toolbar; **Delete** removes the selection, **⌘Z / ⇧⌘Z** undo / redo.
+- The header shows the program version.
+
 ## Tabs, selection and copying
 
 - Several diagrams can be open at once, each in its own tab (**+** or **New** opens a new one).
@@ -87,6 +95,7 @@ VERSION       current version
 ```
 
 UI texts are in `web/i18n.js` (`en` and `sk`); to add a language, add another block there and an option to the `#lang` selector in `index.html`.
+The version shown in the header comes from `web/version.js`; the DMG build and the GitHub Pages deploy overwrite it from `VERSION` / the tag.
 
 Run locally, as on the web:
 

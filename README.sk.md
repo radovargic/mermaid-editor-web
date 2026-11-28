@@ -38,6 +38,14 @@ Takto nainštalovaná aplikácia funguje aj offline.
 
 Aplikácia otvorí editor v samostatnom okne Google Chrome alebo Microsoft Edge, inak v predvolenom prehliadači.
 
+## Kreslenie na plátne
+
+- **Dvojklik na prázdnu plochu** vytvorí uzol; **ťahanie z bodky** pri uzle (alebo Shift + ťahanie uzla) vytvorí šípku – pustená do prázdna vytvorí nový spojený uzol.
+- **Dvojklik na uzol alebo šípku** upraví jej text priamo na plátne; nové uzly sa otvoria na písanie hneď.
+  **Enter** = hotovo, **Shift+Enter** = nový riadok, **Esc** = zrušiť; **Enter** na označenom prvku otvorí úpravu tiež.
+- Tvar, farbu, typ šípky a smer nastavíš v paneli nástrojov; **Delete** zmaže výber, **⌘Z / ⇧⌘Z** späť / znova.
+- V hlavičke je zobrazená verzia programu.
+
 ## Záložky, označovanie a kopírovanie
 
 - Naraz môže byť otvorených viac diagramov, každý vo vlastnej záložke (**+** alebo **New** otvorí novú).
