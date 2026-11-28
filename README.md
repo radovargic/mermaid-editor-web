@@ -37,18 +37,27 @@ An app installed this way also works offline.
 
 The app opens the editor in its own Google Chrome or Microsoft Edge window, otherwise in the default browser.
 
+## Tabs, selection and copying
+
+- Several diagrams can be open at once, each in its own tab (**+** or **New** opens a new one).
+  Each tab has its own undo history and its own file; a dot next to the name marks unsaved changes.
+- **Drag on empty canvas** draws a selection rectangle; **⌘/Ctrl + click** adds or removes an item; **⌘A** selects all.
+  Selected nodes move together; shape, color, link type and **Delete** apply to the whole selection.
+- **⌘C / ⌘X / ⌘V** copy, cut and paste selected nodes with their links, also between tabs and between editor windows.
+  The clipboard holds plain Mermaid code (so it can be pasted e.g. into a `.qmd` file) plus a comment line with the exact data for the editor.
+
 ## Saving and opening
 
 - **Save** (⌘S) writes a `.mmd` file: plain Mermaid code first, then a `%% mermaid-editor-layout: …` comment with the editor layout.
   Mermaid and Quarto (`%%| file: diagram.mmd`) ignore the comment.
     - Chrome / Edge: a *Save as* dialog opens; subsequent saves overwrite the same file.
     - Safari / Firefox: the file is downloaded to the *Downloads* folder.
-- **Open…** (⌘O) or dropping a file onto the window loads:
+- **Open…** (⌘O) or dropping files onto the window opens them in new tabs (or in the current tab if it is empty):
     - a `.mmd` file saved by this editor (with its exact layout),
     - plain Mermaid `flowchart` / `graph` code (the layout is computed; `subgraph`, `classDef`, `linkStyle` etc. are ignored).
-- **Paste code**, or ⌘V on the canvas, loads Mermaid code from the clipboard; a ```` ```{mermaid} ```` block or a whole Markdown text also works (the first flowchart is used).
+- **Paste code**, or ⌘V on the canvas, opens Mermaid code from the clipboard as a diagram in a new tab; a ```` ```{mermaid} ```` block or a whole Markdown text also works (the first flowchart is used).
 - **Download SVG** saves the rendered preview as an image.
-- The browser remembers the diagram you are working on, even after closing it.
+- The browser remembers all open tabs, even after closing it.
 
 ## Development
 

@@ -37,18 +37,27 @@ Takto nainštalovaná aplikácia funguje aj offline.
 
 Aplikácia otvorí editor v samostatnom okne Google Chrome alebo Microsoft Edge, inak v predvolenom prehliadači.
 
+## Záložky, označovanie a kopírovanie
+
+- Naraz môže byť otvorených viac diagramov, každý vo vlastnej záložke (**+** alebo **New** otvorí novú).
+  Každá záložka má vlastnú históriu Späť/Znova a vlastný súbor; bodka pri názve znamená neuložené zmeny.
+- **Ťahanie po prázdnej ploche** nakreslí výberový obdĺžnik; **⌘/Ctrl + klik** pridá alebo odoberie prvok; **⌘A** označí všetko.
+  Označené uzly sa presúvajú spolu; tvar, farba, typ spojenia aj **Delete** platia pre celý výber.
+- **⌘C / ⌘X / ⌘V** kopíruje, vystrihne a vloží označené uzly aj so spojeniami, aj medzi záložkami a oknami editora.
+  Do schránky ide bežný Mermaid kód (dá sa vložiť napr. do `.qmd` súboru) a komentár s presnými údajmi pre editor.
+
 ## Ukladanie a otváranie
 
 - **Uložiť** (⌘S) zapíše súbor `.mmd`: na začiatku je čistý Mermaid kód, na konci komentár `%% mermaid-editor-layout: …` s rozložením pre editor.
   Mermaid aj Quarto (`%%| file: diagram.mmd`) komentár ignorujú.
     - Chrome / Edge: otvorí sa okno *Uložiť ako*, ďalšie *Uložiť* prepisuje ten istý súbor.
     - Safari / Firefox: súbor sa stiahne do priečinka *Stiahnuté*.
-- **Otvoriť…** (⌘O) alebo pretiahnutie súboru do okna načíta:
+- **Otvoriť…** (⌘O) alebo pretiahnutie súborov do okna ich otvorí v nových záložkách (alebo v aktuálnej, ak je prázdna):
     - `.mmd` uložený týmto editorom (s presným rozložením),
     - bežný Mermaid `flowchart` / `graph` kód (rozloženie sa dopočíta; `subgraph`, `classDef`, `linkStyle` a pod. sa ignorujú).
-- **Vložiť kód** alebo ⌘V na ploche vloží Mermaid kód zo schránky; funguje aj blok ```` ```{mermaid} ```` alebo celý Markdown text (použije sa prvý flowchart).
+- **Vložiť kód** alebo ⌘V na ploche otvorí Mermaid kód zo schránky ako diagram v novej záložke; funguje aj blok ```` ```{mermaid} ```` alebo celý Markdown text (použije sa prvý flowchart).
 - **Stiahnuť SVG** uloží vykreslený náhľad ako obrázok.
-- Rozpracovaný diagram si prehliadač pamätá aj po zatvorení.
+- Prehliadač si pamätá všetky otvorené záložky aj po zatvorení.
 
 ## Vývoj
 
