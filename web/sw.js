@@ -1,7 +1,7 @@
 // Service worker: the editor works offline too (network first, cache as fallback).
-const CACHE = 'mermaid-editor-v7';
+const CACHE = 'mermaid-editor-v8';
 const ASSETS = [
-  './', 'index.html', 'style.css', 'i18n.js', 'app.js', 'manifest.webmanifest',
+  './', 'index.html', 'style.css', 'version.js', 'i18n.js', 'app.js', 'manifest.webmanifest',
   'vendor/mermaid.min.js',
   'icons/favicon-64.png', 'icons/apple-touch-icon.png',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',

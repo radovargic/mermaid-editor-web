@@ -28,6 +28,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Write the version shown in the app header
+        run: echo "window.APP_VERSION = '$(tr -d '[:space:]' < VERSION)';" > web/version.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web

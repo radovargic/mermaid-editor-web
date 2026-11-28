@@ -29,6 +29,8 @@ osacompile -o "$APP" "$PKG_DIR/launcher.applescript"
 cp "$PKG_DIR/applet.icns" "$APP/Contents/Resources/applet.icns"
 # web without .DS_Store and other hidden files
 rsync -a --exclude '.*' "$WEB/" "$APP/Contents/Resources/web/"
+# the version shown in the app header
+printf "window.APP_VERSION = '%s';\n" "$VERSION" > "$APP/Contents/Resources/web/version.js"
 
 PL="$APP/Contents/Info.plist"
 plutil -replace CFBundleIdentifier -string "$BUNDLE_ID" "$PL"

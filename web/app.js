@@ -187,8 +187,10 @@ function shapeSvg(n, w, h, fill, stroke, sw) {
 }
 
 // ---------------------------------------------------------------- canvas rendering
+const labelPos = new Map();   // label centre of every link, filled by render()
 function render() {
   let out = '';
+  labelPos.clear();
 
   // links – parallel links between the same pair of nodes are spread into arcs
   const groups = new Map();
@@ -220,9 +222,10 @@ function render() {
       (st.dash ? ` stroke-dasharray="${st.dash}"` : '') +
       (st.end ? ` marker-end="${mk}"` : '') + (st.start ? ` marker-start="${mk}"` : '') + `/>` +
       `<path class="hit" d="${d}"/>`;
+    const lx = off ? 0.25 * p1.x + 0.5 * cx + 0.25 * p2.x : (p1.x + p2.x) / 2;
+    const ly = off ? 0.25 * p1.y + 0.5 * cy + 0.25 * p2.y : (p1.y + p2.y) / 2;
+    labelPos.set(e.id, { x: lx, y: ly });
     if (e.label) {
-      const lx = off ? 0.25 * p1.x + 0.5 * cx + 0.25 * p2.x : (p1.x + p2.x) / 2;
-      const ly = off ? 0.25 * p1.y + 0.5 * cy + 0.25 * p2.y : (p1.y + p2.y) / 2;
       const lines = splitLines(e.label);
       const lw = Math.max(...lines.map((l) => textWidth(l, 13))) + 10, lh = lines.length * 16 + 4;
       out += `<rect x="${lx - lw / 2}" y="${ly - lh / 2}" width="${lw}" height="${lh}" rx="3" fill="#fff" stroke="${selected ? 'var(--sel)' : '#ddd'}"/>`;
@@ -406,11 +409,6 @@ function deleteSelection() {
   sel = emptySel();
   update();
 }
-function focusText() {
-  const el = $('propText');
-  if (el.disabled) return;
-  setTimeout(() => { el.focus(); el.select(); }, 0);
-}
 
 // ---------------------------------------------------------------- properties panel
 function fillSelect(el, entries) {
@@ -506,6 +504,7 @@ function applyMarquee(d) {
   }
 }
 
+let lastDown = null;   // last mousedown on a node/link (for double-click detection)
 svg.addEventListener('mousedown', (ev) => {
   if (ev.button !== 0 || isMindmap(state)) return;
   document.activeElement?.blur?.();
@@ -522,6 +521,19 @@ svg.addEventListener('mousedown', (ev) => {
     return;
   }
   const kind = g.dataset.kind, id = g.dataset.id;
+  // Double-click is detected here: the first click re-renders the canvas, so the browser's own
+  // dblclick event does not reach nodes and links reliably.
+  const now = performance.now();
+  const dbl = lastDown && lastDown.kind === kind && lastDown.id === id && now - lastDown.t < 450 && !additive;
+  lastDown = dbl ? null : { kind, id, t: now };
+  if (dbl) {
+    selectOnly(kind, id);
+    drag = null;
+    update({ save: false });
+    ev.preventDefault();
+    editInPlace(kind, id);
+    return;
+  }
   if (additive) {
     toggleSel(kind, id);
     update({ save: false });
@@ -603,7 +615,7 @@ window.addEventListener('mouseup', (ev) => {
 });
 
 svg.addEventListener('dblclick', (ev) => {
-  if (isMindmap(state)) return;
+  if (isMindmap(state) || inplace) return;
   const g = ev.target.closest('[data-kind]');
   if (!g) {
     const p = svgPoint(ev);
@@ -1477,6 +1489,86 @@ function convertMindmap() {
 $('btnNewMindmap').addEventListener('click', newMindmap);
 $('btnConvert').addEventListener('click', convertMindmap);
 
+
+// ---------------------------------------------------------------- in-place text editing
+// Double-click (or Enter) on a node or link opens a text box right on the canvas.
+// Enter = done, Shift+Enter = new line, Esc = cancel; the diagram updates while typing.
+let inplace = null;   // { kind, id, orig, pushed, cx, cy, minW, minH }
+const inplaceBox = $('inplace');
+
+function focusText() {
+  const one = single();
+  if (one) editInPlace(one.kind, one.id);
+}
+function editInPlace(kind, id) {
+  if (isMindmap(state)) return;
+  closeInPlace(true);
+  const item = kind === 'node' ? node(id) : edge(id);
+  if (!item) return;
+  let cx, cy, minW, minH;
+  if (kind === 'node') {
+    const s = nodeSize(item);
+    cx = item.x; cy = item.y; minW = Math.max(s.w, 110); minH = Math.max(s.h, 32);
+  } else {
+    const p = labelPos.get(id);
+    if (!p) return;
+    cx = p.x; cy = p.y; minW = 130; minH = 30;
+  }
+  const text = (kind === 'node' ? item.text : item.label) || '';
+  inplace = { kind, id, orig: text, pushed: false, cx, cy, minW, minH };
+  inplaceBox.value = text.replace(/<br\s*\/?>/gi, '\n');
+  inplaceBox.placeholder = kind === 'edge' ? t('prop.edgePlaceholder') : '';
+  inplaceBox.hidden = false;
+  sizeInPlace();
+  inplaceBox.focus();
+  inplaceBox.select();
+}
+function sizeInPlace() {
+  if (!inplace) return;
+  const lines = inplaceBox.value.split('\n');
+  const w = Math.max(inplace.minW, ...lines.map((l) => textWidth(l) + 28));
+  const h = Math.max(inplace.minH, lines.length * 18 + 14);
+  Object.assign(inplaceBox.style, {
+    left: inplace.cx - w / 2 + 'px', top: inplace.cy - h / 2 + 'px', width: w + 'px', height: h + 'px',
+  });
+}
+function setInPlaceText(value) {
+  const item = inplace.kind === 'node' ? node(inplace.id) : edge(inplace.id);
+  if (!item) return;
+  if (inplace.kind === 'node') item.text = value; else item.label = value;
+}
+// commit = keep the typed text; otherwise restore the original and drop the undo step
+function closeInPlace(commit) {
+  if (!inplace) return;
+  const ip = inplace;
+  inplace = null;
+  inplaceBox.hidden = true;
+  if (!commit && ip.pushed) {
+    inplace = ip; setInPlaceText(ip.orig); inplace = null;
+    cur.undo.pop();
+    update();
+  } else if (ip.pushed) {
+    update();
+  }
+}
+inplaceBox.addEventListener('input', () => {
+  if (!inplace) return;
+  if (!inplace.pushed) { pushUndo(); inplace.pushed = true; }
+  setInPlaceText(inplaceBox.value.replace(/\n/g, '<br>'));
+  sizeInPlace();
+  update();
+});
+inplaceBox.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); closeInPlace(true); inplaceBox.blur(); }
+  else if (ev.key === 'Escape') { ev.preventDefault(); closeInPlace(false); inplaceBox.blur(); }
+  else if (ev.key === 'Tab') { ev.preventDefault(); closeInPlace(true); inplaceBox.blur(); }
+  ev.stopPropagation();
+});
+inplaceBox.addEventListener('blur', () => closeInPlace(true));
+inplaceBox.addEventListener('mousedown', (ev) => ev.stopPropagation());
+
+// ---------------------------------------------------------------- program version
+$('appVersion').textContent = 'v' + (window.APP_VERSION || '?');
 
 // ---------------------------------------------------------------- language switch
 const langSel = $('lang');
