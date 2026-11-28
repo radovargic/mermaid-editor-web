@@ -31,9 +31,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           DMG="dist/MermaidEditorWeb-${TAG#v}.dmg"
-          NOTES="Install: open the DMG and drag Mermaid Editor Web into Applications. On first launch: System Settings → Privacy & Security → Open Anyway (see the README for details)."
+          # release description: release-notes/<tag>.md if it exists, otherwise a short install note
+          NOTES_FILE="release-notes/${TAG}.md"
+          if [ ! -f "$NOTES_FILE" ]; then
+            NOTES_FILE="$RUNNER_TEMP/notes.md"
+            echo "Install: open the DMG and drag Mermaid Editor Web into Applications. On first launch: System Settings → Privacy & Security → Open Anyway (see the README for details)." > "$NOTES_FILE"
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$DMG" --clobber
+            gh release edit "$TAG" --notes-file "$NOTES_FILE"
           else
-            gh release create "$TAG" "$DMG" --title "$TAG" --notes "$NOTES"
+            gh release create "$TAG" "$DMG" --title "Mermaid Editor Web ${TAG#v}" --notes-file "$NOTES_FILE"
           fi

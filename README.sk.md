@@ -2,8 +2,9 @@
 
 *[English version](README.md)*
 
-Jednoduchý offline editor [Mermaid](https://mermaid.js.org) diagramov typu `flowchart`.
-Diagram sa kreslí myšou (uzly, šípky, popisy, farby) a vedľa sa priebežne generuje Mermaid kód a náhľad.
+Jednoduchý offline editor [Mermaid](https://mermaid.js.org) diagramov typu `flowchart` a myšlienkových máp (mindmap).
+Diagram sa kreslí myšou (uzly, šípky, popisy, farby) **alebo píše ako Mermaid kód** – plátno, kód aj náhľad sú stále zosúladené.
+Mindmapa sa píše rýchlo ako odsadený zoznam a dá sa previesť na flowchart.
 Výsledný súbor `.mmd` sa dá priamo použiť v Quarte, Markdowne alebo na GitHube.
 
 Celá aplikácia je statické HTML + JavaScript, nepotrebuje server ani Python.
@@ -46,18 +47,36 @@ Aplikácia otvorí editor v samostatnom okne Google Chrome alebo Microsoft Edge,
 - **⌘C / ⌘X / ⌘V** kopíruje, vystrihne a vloží označené uzly aj so spojeniami, aj medzi záložkami a oknami editora.
   Do schránky ide bežný Mermaid kód (dá sa vložiť napr. do `.qmd` súboru) a komentár s presnými údajmi pre editor.
 
+## Úprava kódu ako textu
+
+- Panel **Mermaid kód** sa dá upravovať: zmeny sa krátko po dopísaní prejavia na plátne aj v náhľade.
+  Medzi kódom a plátnom sa dá ľubovoľne prepínať.
+- Tvoj text (formátovanie, poradie, `%%` komentáre) ostáva, kým diagram nezmeníš graficky; grafická zmena kód vygeneruje nanovo.
+- Existujúce uzly si ponechajú pozíciu na plátne; nové sa umiestnia vedľa uzla, s ktorým sú spojené.
+- Prenesie sa len kód, ktorý prijme Mermaid – inak sa pod kódom ukáže chyba a plátno ostane v poslednom platnom stave.
+- Riadky `classDef`, `class`, `click`, `linkStyle` a `style` s inými farbami sa zachovajú; `subgraph` a `direction` plátno nepodporuje.
+- **Enter** zachová odsadenie, **Tab / ⇧Tab** odsadí alebo vráti aktuálne riadky, **Esc** opustí panel; ⌘Z po opustení panelu vráti celú úpravu textu.
+
+## Myšlienkové mapy (mindmap)
+
+- **New mindmap** otvorí Mermaid `mindmap` v novej záložke: jedna myšlienka na riadok, **odsadenie = hierarchia** (Enter ho zachová, Tab / ⇧Tab ho zmení).
+  Tvary uzlov: `((kruh))`, `[štvorec]`, `(zaoblený)`, `{{šesťuholník}}`, `))bang((`, `)oblak(`.
+- Plátno zobrazuje strom (každá hlavná vetva má svoju farbu); mindmapa sa upravuje v paneli s kódom.
+- **Previesť na flowchart** vytvorí v novej záložke flowchart s rovnakou štruktúrou, tvarmi a farbami, ktorý sa dá ďalej upravovať graficky.
+- Záložka, ktorej kód začína riadkom `mindmap`, sa prepne na mindmapu; súbory a vložený text s mindmapou sa otvoria ako mindmapa.
+
 ## Ukladanie a otváranie
 
-- **Uložiť** (⌘S) zapíše súbor `.mmd`: na začiatku je čistý Mermaid kód, na konci komentár `%% mermaid-editor-layout: …` s rozložením pre editor.
-  Mermaid aj Quarto (`%%| file: diagram.mmd`) komentár ignorujú.
+- **Uložiť** (⌘S) zapíše súbor `.mmd`: na začiatku Mermaid kód (tvoj vlastný text, ak si ho písal), na konci komentár `%% mermaid-editor-layout: …` s rozložením pre editor.
+  Mermaid aj Quarto (`%%| file: diagram.mmd`) komentár ignorujú. Mindmapy sa ukladajú ako čistý text.
     - Chrome / Edge: otvorí sa okno *Uložiť ako*, ďalšie *Uložiť* prepisuje ten istý súbor.
     - Safari / Firefox: súbor sa stiahne do priečinka *Stiahnuté*.
 - **Otvoriť…** (⌘O) alebo pretiahnutie súborov do okna ich otvorí v nových záložkách (alebo v aktuálnej, ak je prázdna):
-    - `.mmd` uložený týmto editorom (s presným rozložením),
-    - bežný Mermaid `flowchart` / `graph` kód (rozloženie sa dopočíta; `subgraph`, `classDef`, `linkStyle` a pod. sa ignorujú).
-- **Vložiť kód** alebo ⌘V na ploche otvorí Mermaid kód zo schránky ako diagram v novej záložke; funguje aj blok ```` ```{mermaid} ```` alebo celý Markdown text (použije sa prvý flowchart).
+    - `.mmd` uložený týmto editorom – o obsahu rozhoduje text, o pozíciách uložené rozloženie (súbory upravené v inom editore sa teda otvoria správne),
+    - bežný Mermaid `flowchart` / `graph` kód (rozloženie sa dopočíta) alebo `mindmap`.
+- **Vložiť kód** alebo ⌘V na ploche otvorí Mermaid kód zo schránky ako diagram v novej záložke; funguje aj blok ```` ```{mermaid} ```` alebo celý Markdown text (použije sa prvý diagram).
 - **Stiahnuť SVG** uloží vykreslený náhľad ako obrázok.
-- Prehliadač si pamätá všetky otvorené záložky aj po zatvorení.
+- Prehliadač si pamätá všetky otvorené záložky (aj s napísaným textom) aj po zatvorení.
 
 ## Vývoj
 

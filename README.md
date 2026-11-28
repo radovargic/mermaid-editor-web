@@ -2,8 +2,9 @@
 
 *[Slovenská verzia](README.sk.md)*
 
-A simple offline editor for [Mermaid](https://mermaid.js.org) `flowchart` diagrams.
-You draw the diagram with the mouse (nodes, links, labels, colors) and the Mermaid code and a live preview are generated next to it.
+A simple offline editor for [Mermaid](https://mermaid.js.org) `flowchart` diagrams and mindmaps.
+You draw the diagram with the mouse (nodes, links, labels, colors) **or write the Mermaid code** – the canvas, the code and a live preview stay in sync.
+Mindmaps are written as a quick indented list and can be converted to a flowchart.
 The resulting `.mmd` file can be used directly in Quarto, Markdown or on GitHub.
 
 The whole app is static HTML + JavaScript; it needs no server and no Python.
@@ -46,18 +47,36 @@ The app opens the editor in its own Google Chrome or Microsoft Edge window, othe
 - **⌘C / ⌘X / ⌘V** copy, cut and paste selected nodes with their links, also between tabs and between editor windows.
   The clipboard holds plain Mermaid code (so it can be pasted e.g. into a `.qmd` file) plus a comment line with the exact data for the editor.
 
+## Editing the code as text
+
+- The **Mermaid code** panel is editable: changes appear on the canvas and in the preview shortly after you stop typing.
+  Switch freely between the code and the canvas.
+- Your text (formatting, order, `%%` comments) is kept as long as the diagram is not changed graphically; a graphical change regenerates the code.
+- Existing nodes keep their canvas positions; new nodes are placed next to a linked node.
+- Only code accepted by Mermaid is applied – otherwise the error is shown under the code and the canvas keeps the last valid diagram.
+- `classDef`, `class`, `click`, `linkStyle` and `style` lines with other colors are kept; `subgraph` and `direction` are not supported by the canvas.
+- **Enter** keeps the indentation, **Tab / ⇧Tab** indent or outdent the current line(s), **Esc** leaves the panel; ⌘Z after leaving the panel undoes the whole text edit.
+
+## Mindmaps
+
+- **New mindmap** opens a Mermaid `mindmap` in a new tab: one idea per line, **indentation = hierarchy** (Enter keeps it, Tab / ⇧Tab change it).
+  Node shapes: `((circle))`, `[square]`, `(rounded)`, `{{hexagon}}`, `))bang((`, `)cloud(`.
+- The canvas shows the tree (one color per main branch); a mindmap is edited in the code panel.
+- **Convert to flowchart** creates a flowchart with the same structure, shapes and colors in a new tab, which can then be edited graphically.
+- A tab whose code starts with `mindmap` becomes a mindmap tab; mindmap files and pasted mindmaps open as mindmap tabs.
+
 ## Saving and opening
 
-- **Save** (⌘S) writes a `.mmd` file: plain Mermaid code first, then a `%% mermaid-editor-layout: …` comment with the editor layout.
-  Mermaid and Quarto (`%%| file: diagram.mmd`) ignore the comment.
+- **Save** (⌘S) writes a `.mmd` file: the Mermaid code (your own text, if you typed it) first, then a `%% mermaid-editor-layout: …` comment with the editor layout.
+  Mermaid and Quarto (`%%| file: diagram.mmd`) ignore the comment. Mindmaps are saved as plain text.
     - Chrome / Edge: a *Save as* dialog opens; subsequent saves overwrite the same file.
     - Safari / Firefox: the file is downloaded to the *Downloads* folder.
 - **Open…** (⌘O) or dropping files onto the window opens them in new tabs (or in the current tab if it is empty):
-    - a `.mmd` file saved by this editor (with its exact layout),
-    - plain Mermaid `flowchart` / `graph` code (the layout is computed; `subgraph`, `classDef`, `linkStyle` etc. are ignored).
-- **Paste code**, or ⌘V on the canvas, opens Mermaid code from the clipboard as a diagram in a new tab; a ```` ```{mermaid} ```` block or a whole Markdown text also works (the first flowchart is used).
+    - a `.mmd` file saved by this editor – the text decides the content, the saved layout the positions (so files edited in another editor open correctly),
+    - plain Mermaid `flowchart` / `graph` code (the layout is computed) or a `mindmap`.
+- **Paste code**, or ⌘V on the canvas, opens Mermaid code from the clipboard as a diagram in a new tab; a ```` ```{mermaid} ```` block or a whole Markdown text also works (the first diagram is used).
 - **Download SVG** saves the rendered preview as an image.
-- The browser remembers all open tabs, even after closing it.
+- The browser remembers all open tabs (including the typed text), even after closing it.
 
 ## Development
 
@@ -86,7 +105,7 @@ Build the DMG locally (output in `dist/`):
 ### New release
 
 1. When files in `web/` change, bump `CACHE = 'mermaid-editor-vN'` in `web/sw.js` so browsers fetch the new version.
-2. Bump the version in `VERSION` and commit.
+2. Bump the version in `VERSION`, write the release notes to `release-notes/vX.Y.Z.md` and commit.
 3. Create and push a tag:
 
    ```bash
@@ -95,7 +114,8 @@ Build the DMG locally (output in `dist/`):
    ```
 
 A push to `main` deploys the web app to GitHub Pages (workflow `pages.yml`; it can also be run manually from the *Actions* tab).
-A `v*` tag builds the DMG on a macOS runner and attaches it to a new release (workflow `release.yml`).
+A `v*` tag builds the DMG on a macOS runner and attaches it to a new release (workflow `release.yml`);
+the release description is taken from `release-notes/<tag>.md` if that file exists.
 
 ## License
 
