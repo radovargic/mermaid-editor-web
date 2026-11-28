@@ -1,8 +1,8 @@
 {
   "name": "Mermaid Editor",
   "short_name": "Mermaid Editor",
-  "description": "Vizuálny editor Mermaid diagramov – nakresli diagram, skopíruj kód.",
-  "lang": "sk",
+  "description": "Visual editor for Mermaid diagrams – draw a diagram, copy the code.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

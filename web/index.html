@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="sk">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mermaid Editor</title>
-<meta name="description" content="Vizuálny editor Mermaid diagramov – nakresli diagram, skopíruj kód.">
+<meta name="description" content="Visual editor for Mermaid diagrams – draw a diagram, copy the code.">
 <meta name="theme-color" content="#4f46e5">
 <meta name="apple-mobile-web-app-title" content="Mermaid Editor">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,25 +13,31 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 <script src="vendor/mermaid.min.js"></script>
+<script src="i18n.js"></script>
 </head>
 <body>
 <header>
   <h1>Mermaid Editor</h1>
   <div class="group">
-    <button id="btnNew" title="Nový prázdny diagram">Nový</button>
-    <button id="btnOpen" title="Otvoriť .mmd alebo .json (⌘O); súbor môžeš aj pretiahnuť do okna">Otvoriť…</button>
-    <button id="btnPaste" title="Načítať mermaid kód zo schránky (alebo stlač ⌘V na ploche)">Vložiť kód</button>
-    <input id="saveName" placeholder="názov súboru" size="16" title="Názov súboru pri ukladaní">
-    <button id="btnSave" title="Uložiť (⌘S)">Uložiť</button>
-    <button id="btnSaveAs" title="Uložiť ako nový súbor (⇧⌘S)">Uložiť ako…</button>
+    <button id="btnNew" data-i18n="btn.new" data-i18n-title="btn.new.title">New</button>
+    <button id="btnOpen" data-i18n="btn.open" data-i18n-title="btn.open.title">Open…</button>
+    <button id="btnPaste" data-i18n="btn.paste" data-i18n-title="btn.paste.title">Paste code</button>
+    <input id="saveName" size="16" data-i18n-placeholder="save.name.placeholder" data-i18n-title="save.name.title">
+    <button id="btnSave" data-i18n="btn.save" data-i18n-title="btn.save.title">Save</button>
+    <button id="btnSaveAs" data-i18n="btn.saveAs" data-i18n-title="btn.saveAs.title">Save as…</button>
     <input id="fileInput" type="file" accept=".mmd,.mermaid,.md,.txt,.json" hidden>
+    <span class="sep"></span>
+    <select id="lang" data-i18n-title="lang.title" aria-label="Language">
+      <option value="en">EN</option>
+      <option value="sk">SK</option>
+    </select>
   </div>
 </header>
 
 <main>
   <section id="left">
     <div class="toolbar">
-      <label>Smer
+      <label><span data-i18n="tb.dir">Direction</span>
         <select id="dir">
           <option value="TB">TB ↓</option>
           <option value="LR">LR →</option>
@@ -39,16 +45,16 @@
           <option value="RL">RL ←</option>
         </select>
       </label>
-      <button id="btnAddNode">+ Uzol</button>
+      <button id="btnAddNode" data-i18n="tb.addNode">+ Node</button>
       <span class="sep"></span>
-      <label>Text <input id="propText" disabled placeholder="vyber uzol / spojenie" size="22"></label>
-      <label>Tvar <select id="propShape"></select></label>
-      <label>Farba <select id="propColor"></select></label>
-      <label>Spojenie <select id="propEdge"></select></label>
-      <button id="btnDelete" disabled title="Delete / Backspace">Zmazať</button>
+      <label><span data-i18n="tb.text">Text</span> <input id="propText" disabled size="22"></label>
+      <label><span data-i18n="tb.shape">Shape</span> <select id="propShape"></select></label>
+      <label><span data-i18n="tb.color">Color</span> <select id="propColor"></select></label>
+      <label><span data-i18n="tb.edge">Link</span> <select id="propEdge"></select></label>
+      <button id="btnDelete" disabled title="Delete / Backspace" data-i18n="tb.delete">Delete</button>
       <span class="sep"></span>
-      <button id="btnUndo" title="Späť (⌘Z)">↶</button>
-      <button id="btnRedo" title="Znova (⇧⌘Z)">↷</button>
+      <button id="btnUndo" data-i18n-title="tb.undo.title">↶</button>
+      <button id="btnRedo" data-i18n-title="tb.redo.title">↷</button>
     </div>
     <div id="canvasWrap">
       <svg id="canvas" width="3000" height="2000" xmlns="http://www.w3.org/2000/svg">
@@ -67,26 +73,21 @@
         <g id="layer"></g>
       </svg>
     </div>
-    <div class="hint">
-      <b>Dvojklik</b> na plochu = nový uzol ·
-      <b>ťahaj z bodky</b> (alebo Shift + ťahaj uzol) = spojenie, pustenie do prázdna vytvorí nový uzol ·
-      <b>dvojklik</b> na uzol/spojenie = úprava textu (<code>&lt;br&gt;</code> = nový riadok) ·
-      <b>Del</b> = zmazať · <b>⌘Z</b> = späť · <b>⌘S</b> = uložiť · <b>⌘V</b> = vložiť mermaid kód
-    </div>
+    <div class="hint" data-i18n-html="hint"></div>
   </section>
 
   <section id="right">
     <div class="panelHead">
-      <span>Mermaid kód</span>
+      <span data-i18n="panel.code">Mermaid code</span>
       <div>
-        <button id="btnCopy" class="primary">Kopírovať</button>
-        <button id="btnCopyQuarto" title="Obalí kód do bloku ```{mermaid} … ```">Kopírovať pre Quarto</button>
+        <button id="btnCopy" class="primary" data-i18n="btn.copy">Copy</button>
+        <button id="btnCopyQuarto" data-i18n="btn.copyQuarto" data-i18n-title="btn.copyQuarto.title">Copy for Quarto</button>
       </div>
     </div>
     <textarea id="code" readonly spellcheck="false" wrap="off"></textarea>
     <div class="panelHead">
-      <span>Náhľad</span>
-      <div><button id="btnSvg" title="Stiahnuť vykreslený diagram ako SVG">Stiahnuť SVG</button></div>
+      <span data-i18n="panel.preview">Preview</span>
+      <div><button id="btnSvg" data-i18n="btn.svg" data-i18n-title="btn.svg.title">Download SVG</button></div>
     </div>
     <div id="preview"></div>
   </section>
@@ -94,17 +95,17 @@
 
 <dialog id="pasteDialog">
   <form method="dialog">
-    <h2>Vložiť mermaid kód</h2>
-    <p>Vlož kód diagramu (⌘V). Môže byť aj celý blok <code>```{mermaid} … ```</code> alebo text, ktorý taký blok obsahuje.</p>
-    <textarea id="pasteText" spellcheck="false" wrap="off" placeholder="flowchart TB&#10;    A[Začiatok] --> B{Otázka?}&#10;    B -->|áno| C[Koniec]"></textarea>
+    <h2 data-i18n="paste.heading">Paste Mermaid code</h2>
+    <p data-i18n-html="paste.text"></p>
+    <textarea id="pasteText" spellcheck="false" wrap="off" data-i18n-placeholder="paste.placeholder"></textarea>
     <div class="dialogButtons">
-      <button value="cancel" formnovalidate>Zrušiť</button>
-      <button id="pasteOk" value="ok" class="primary">Načítať</button>
+      <button value="cancel" formnovalidate data-i18n="paste.cancel">Cancel</button>
+      <button id="pasteOk" value="ok" class="primary" data-i18n="paste.ok">Load</button>
     </div>
   </form>
 </dialog>
 
-<div id="dropHint">Pusť súbor .mmd / .json na otvorenie</div>
+<div id="dropHint" data-i18n="drop.hint">Drop a .mmd / .json file to open it</div>
 <div id="toast"></div>
 <script src="app.js"></script>
 </body>

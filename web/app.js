@@ -1,45 +1,47 @@
-// Mermaid Editor (webová verzia) – logika plátna, generovanie a import mermaid kódu.
-// Beží celý v prehliadači, nič sa neodosiela na server.
+// Mermaid Editor (web version) – canvas logic, Mermaid code generation and import.
+// Runs entirely in the browser; nothing is sent to a server.
+// UI strings live in i18n.js (t(), LANG, applyI18n, setLang).
 'use strict';
 
-// ---------------------------------------------------------------- definície
+// ---------------------------------------------------------------- definitions
 const SHAPES = {
-  rect:          { label: 'Obdĺžnik',      open: '[',  close: ']' },
-  round:         { label: 'Zaoblený',      open: '(',  close: ')' },
-  stadium:       { label: 'Štadión',       open: '([', close: '])' },
-  subroutine:    { label: 'Podprogram',    open: '[[', close: ']]' },
-  cylinder:      { label: 'Databáza',      open: '[(', close: ')]' },
-  circle:        { label: 'Kruh',          open: '((', close: '))' },
-  rhombus:       { label: 'Rozhodnutie',   open: '{',  close: '}' },
-  hexagon:       { label: 'Šesťuholník',   open: '{{', close: '}}' },
-  parallelogram: { label: 'Vstup/výstup',  open: '[/', close: '/]' },
+  rect:          { open: '[',  close: ']' },
+  round:         { open: '(',  close: ')' },
+  stadium:       { open: '([', close: '])' },
+  subroutine:    { open: '[[', close: ']]' },
+  cylinder:      { open: '[(', close: ')]' },
+  circle:        { open: '((', close: '))' },
+  rhombus:       { open: '{',  close: '}' },
+  hexagon:       { open: '{{', close: '}}' },
+  parallelogram: { open: '[/', close: '/]' },
 };
 const EDGES = {
-  arrow:      { label: 'šípka -->',          op: '-->',  dash: '',    width: 1.6, end: true,  start: false },
-  open:       { label: 'čiara ---',          op: '---',  dash: '',    width: 1.6, end: false, start: false },
-  dotted:     { label: 'bodkovaná -.->',     op: '-.->', dash: '4 4', width: 1.6, end: true,  start: false },
-  dottedOpen: { label: 'bodkovaná -.-',      op: '-.-',  dash: '4 4', width: 1.6, end: false, start: false },
-  thick:      { label: 'hrubá ==>',          op: '==>',  dash: '',    width: 3.5, end: true,  start: false },
-  both:       { label: 'obojsmerná <-->',    op: '<-->', dash: '',    width: 1.6, end: true,  start: true },
+  arrow:      { op: '-->',  dash: '',    width: 1.6, end: true,  start: false },
+  open:       { op: '---',  dash: '',    width: 1.6, end: false, start: false },
+  dotted:     { op: '-.->', dash: '4 4', width: 1.6, end: true,  start: false },
+  dottedOpen: { op: '-.-',  dash: '4 4', width: 1.6, end: false, start: false },
+  thick:      { op: '==>',  dash: '',    width: 3.5, end: true,  start: false },
+  both:       { op: '<-->', dash: '',    width: 1.6, end: true,  start: true },
 };
-const DEFAULT_FILL = '#ECECFF', DEFAULT_STROKE = '#9370DB';   // farby mermaid témy "default"
+const DEFAULT_FILL = '#ECECFF', DEFAULT_STROKE = '#9370DB';   // colors of the Mermaid "default" theme
 const COLORS = [
-  { label: 'predvolená', fill: null,      stroke: null },
-  { label: 'modrá',      fill: '#dbeafe', stroke: '#2563eb' },
-  { label: 'zelená',     fill: '#dcfce7', stroke: '#16a34a' },
-  { label: 'žltá',       fill: '#fef9c3', stroke: '#ca8a04' },
-  { label: 'oranžová',   fill: '#ffedd5', stroke: '#ea580c' },
-  { label: 'červená',    fill: '#fee2e2', stroke: '#dc2626' },
-  { label: 'fialová',    fill: '#f3e8ff', stroke: '#9333ea' },
-  { label: 'sivá',       fill: '#f3f4f6', stroke: '#4b5563' },
+  { key: 'default', fill: null,      stroke: null },
+  { key: 'blue',    fill: '#dbeafe', stroke: '#2563eb' },
+  { key: 'green',   fill: '#dcfce7', stroke: '#16a34a' },
+  { key: 'yellow',  fill: '#fef9c3', stroke: '#ca8a04' },
+  { key: 'orange',  fill: '#ffedd5', stroke: '#ea580c' },
+  { key: 'red',     fill: '#fee2e2', stroke: '#dc2626' },
+  { key: 'purple',  fill: '#f3e8ff', stroke: '#9333ea' },
+  { key: 'gray',    fill: '#f3f4f6', stroke: '#4b5563' },
 ];
+const tr = t;   // alias for places where a local variable is named t
 const STORE_KEY = 'mermaidWebEditor.state.v1';
 const GRID = 10;
 
-// ---------------------------------------------------------------- stav
+// ---------------------------------------------------------------- state
 let state = exampleState();
 let sel = null;                 // {kind:'node'|'edge', id}
-let drag = null;                // prebiehajúca akcia myšou
+let drag = null;                // mouse action in progress
 const undoStack = [], redoStack = [];
 const defaults = { shape: 'rect', color: 0, edge: 'arrow' };
 
@@ -47,20 +49,20 @@ function exampleState() {
   return {
     dir: 'TB', nextId: 4,
     nodes: [
-      { id: 'n1', x: 300, y: 80,  text: 'Štart',        shape: 'stadium', color: 0 },
-      { id: 'n2', x: 300, y: 190, text: 'Spracovanie',  shape: 'rect',    color: 0 },
-      { id: 'n3', x: 300, y: 310, text: 'Hotovo?',      shape: 'rhombus', color: 0 },
+      { id: 'n1', x: 300, y: 80,  text: t('example.start'),   shape: 'stadium', color: 0 },
+      { id: 'n2', x: 300, y: 190, text: t('example.process'), shape: 'rect',    color: 0 },
+      { id: 'n3', x: 300, y: 310, text: t('example.done'),    shape: 'rhombus', color: 0 },
     ],
     edges: [
       { id: 'e1', from: 'n1', to: 'n2', type: 'arrow', label: '' },
       { id: 'e2', from: 'n2', to: 'n3', type: 'arrow', label: '' },
-      { id: 'e3', from: 'n3', to: 'n2', type: 'dotted', label: 'nie' },
+      { id: 'e3', from: 'n3', to: 'n2', type: 'dotted', label: t('example.no') },
     ],
     edgeNext: 4,
   };
 }
 
-// ---------------------------------------------------------------- pomocné
+// ---------------------------------------------------------------- helpers
 const $ = (id) => document.getElementById(id);
 const svg = $('canvas'), layer = $('layer');
 const measureCtx = document.createElement('canvas').getContext('2d');
@@ -89,7 +91,7 @@ function svgPoint(ev) {
   return p.matrixTransform(svg.getScreenCTM().inverse());
 }
 
-// ---------------------------------------------------------------- geometria
+// ---------------------------------------------------------------- geometry
 function nodeSize(n) {
   const lines = splitLines(n.text || ' ');
   const tw = Math.max(20, ...lines.map((l) => textWidth(l)));
@@ -106,7 +108,7 @@ function nodeSize(n) {
   return { w, h };
 }
 
-// bod na okraji uzla v smere k bodu (tx, ty)
+// point on the node border in the direction of (tx, ty)
 function borderPoint(n, tx, ty) {
   const { w, h } = nodeSize(n);
   const dx = tx - n.x, dy = ty - n.y;
@@ -154,11 +156,11 @@ function shapeSvg(n, w, h, fill, stroke, sw) {
   }
 }
 
-// ---------------------------------------------------------------- vykreslenie plátna
+// ---------------------------------------------------------------- canvas rendering
 function render() {
   let out = '';
 
-  // spojenia – paralelné spojenia medzi rovnakou dvojicou uzlov sa rozložia do oblúkov
+  // links – parallel links between the same pair of nodes are spread into arcs
   const groups = new Map();
   for (const e of state.edges) {
     const key = [e.from, e.to].sort().join('|');
@@ -171,7 +173,7 @@ function render() {
     const grp = groups.get([e.from, e.to].sort().join('|'));
     const i = grp.indexOf(e), m = grp.length;
     let off = (i - (m - 1) / 2) * 40;
-    if (e.from > e.to) off = -off; // rovnaká orientácia kolmice pre oba smery
+    if (e.from > e.to) off = -off; // same normal orientation for both directions
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
     const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const px = -(b.y - a.y) / len, py = (b.x - a.x) / len;
@@ -201,13 +203,13 @@ function render() {
     out += `</g>`;
   }
 
-  // dočasná čiara pri ťahaní spojenia
+  // temporary line while dragging a link
   if (drag && drag.mode === 'connect') {
     const a = node(drag.from);
     out += `<line x1="${a.x}" y1="${a.y}" x2="${drag.x}" y2="${drag.y}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow)"/>`;
   }
 
-  // uzly
+  // nodes
   for (const n of state.nodes) {
     const { w, h } = nodeSize(n);
     const c = COLORS[n.color] || COLORS[0];
@@ -226,7 +228,7 @@ function render() {
   layer.innerHTML = out;
 }
 
-// ---------------------------------------------------------------- mermaid kód
+// ---------------------------------------------------------------- Mermaid code
 const escMermaid = (s) => String(s).replace(/"/g, '#quot;');
 
 function generateCode() {
@@ -253,10 +255,10 @@ function generateCode() {
   }
   return lines.join('\n');
 }
-// uzly približne v rovnakom riadku/stĺpci (±30 px) sa berú ako jeden rad
+// nodes in roughly the same row/column (±30 px) count as one rank
 const snapRow = (v) => Math.round(v / 60);
 
-// ---------------------------------------------------------------- náhľad
+// ---------------------------------------------------------------- preview
 let previewTimer = null, previewSeq = 0;
 function schedulePreview(code) {
   clearTimeout(previewTimer);
@@ -265,7 +267,7 @@ function schedulePreview(code) {
 async function renderPreview(code) {
   const box = $('preview');
   if (!window.mermaid) {
-    box.innerHTML = '<div class="err">Náhľad nie je dostupný (mermaid.js sa nenačítal – chýba internet?). Kód vľavo funguje aj tak.</div>';
+    box.innerHTML = `<div class="err">${escXml(t('preview.unavailable'))}</div>`;
     return;
   }
   const seq = ++previewSeq;
@@ -273,12 +275,12 @@ async function renderPreview(code) {
     const { svg: out } = await mermaid.render('mmdPreview' + seq, code);
     if (seq === previewSeq) box.innerHTML = out;
   } catch (err) {
-    if (seq === previewSeq) box.innerHTML = `<div class="err">Chyba v mermaid kóde:\n${escXml(err.message || err)}</div>`;
+    if (seq === previewSeq) box.innerHTML = `<div class="err">${escXml(t('preview.error'))}\n${escXml(err.message || err)}</div>`;
     document.getElementById('dmmdPreview' + seq)?.remove();
   }
 }
 
-// ---------------------------------------------------------------- aktualizácia všetkého
+// ---------------------------------------------------------------- update everything
 function update({ save = true } = {}) {
   render();
   const code = generateCode();
@@ -291,7 +293,7 @@ function update({ save = true } = {}) {
   $('btnUndo').disabled = !undoStack.length;
   $('btnRedo').disabled = !redoStack.length;
   if (save) {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (_) { /* ignorovať */ }
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (_) { /* ignore */ }
   }
 }
 
@@ -316,8 +318,8 @@ function validateSel() {
   if (sel && !(sel.kind === 'node' ? node(sel.id) : edge(sel.id))) sel = null;
 }
 
-// ---------------------------------------------------------------- operácie
-function addNode(x, y, text = 'Uzol') {
+// ---------------------------------------------------------------- operations
+function addNode(x, y, text = t('node.default')) {
   pushUndo();
   const n = { id: 'n' + state.nextId++, x: snap(x), y: snap(y), text, shape: defaults.shape, color: defaults.color };
   state.nodes.push(n);
@@ -346,13 +348,16 @@ function focusText() {
   setTimeout(() => { t.focus(); t.select(); }, 0);
 }
 
-// ---------------------------------------------------------------- panel vlastností
+// ---------------------------------------------------------------- properties panel
 function fillSelect(el, entries) {
   el.innerHTML = entries.map(([v, l]) => `<option value="${v}">${escXml(l)}</option>`).join('');
 }
-fillSelect($('propShape'), Object.entries(SHAPES).map(([k, v]) => [k, v.label]));
-fillSelect($('propEdge'), Object.entries(EDGES).map(([k, v]) => [k, v.label]));
-fillSelect($('propColor'), COLORS.map((c, i) => [i, c.label]));
+function fillSelects() {
+  fillSelect($('propShape'), Object.keys(SHAPES).map((k) => [k, t('shape.' + k)]));
+  fillSelect($('propEdge'), Object.keys(EDGES).map((k) => [k, t('edge.' + k)]));
+  fillSelect($('propColor'), COLORS.map((c, i) => [i, t('color.' + c.key)]));
+}
+fillSelects();
 
 function syncProps() {
   const t = $('propText');
@@ -361,7 +366,7 @@ function syncProps() {
   t.disabled = !sel;
   const val = n ? n.text : e ? e.label : '';
   if (document.activeElement !== t) t.value = val;
-  t.placeholder = e ? 'popis spojenia (nepovinný)' : 'vyber uzol / spojenie';
+  t.placeholder = e ? tr('prop.edgePlaceholder') : tr('prop.placeholder');
   $('propShape').value = n ? n.shape : defaults.shape;
   $('propColor').value = String(n ? n.color : defaults.color);
   $('propEdge').value = e ? e.type : defaults.edge;
@@ -409,7 +414,7 @@ $('btnAddNode').addEventListener('click', () => {
   focusText();
 });
 
-// ---------------------------------------------------------------- myš na plátne
+// ---------------------------------------------------------------- mouse on the canvas
 svg.addEventListener('mousedown', (ev) => {
   if (ev.button !== 0) return;
   const p = svgPoint(ev);
@@ -462,7 +467,7 @@ window.addEventListener('mouseup', (ev) => {
       const e = addEdge(d.from, t.id);
       sel = { kind: 'edge', id: e.id };
     } else if (!t && Math.hypot(p.x - a.x, p.y - a.y) > 40) {
-      // pustenie do prázdna -> nový uzol spojený s pôvodným
+      // dropped on empty space -> new node linked to the source
       const n = addNode(p.x, p.y);
       addEdge(d.from, n.id);
       update();
@@ -486,7 +491,7 @@ svg.addEventListener('dblclick', (ev) => {
   focusText();
 });
 
-// ---------------------------------------------------------------- klávesnica
+// ---------------------------------------------------------------- keyboard
 window.addEventListener('keydown', (ev) => {
   const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
   const mod = ev.metaKey || ev.ctrlKey;
@@ -504,7 +509,7 @@ window.addEventListener('keydown', (ev) => {
   }
 });
 
-// ---------------------------------------------------------------- kopírovanie
+// ---------------------------------------------------------------- copying
 async function copyText(text, msg) {
   try {
     await navigator.clipboard.writeText(text);
@@ -515,15 +520,15 @@ async function copyText(text, msg) {
   }
   toast(msg);
 }
-$('btnCopy').addEventListener('click', () => copyText($('code').value, 'Mermaid kód skopírovaný ✓'));
+$('btnCopy').addEventListener('click', () => copyText($('code').value, t('toast.copied')));
 $('btnCopyQuarto').addEventListener('click', () =>
-  copyText('```{mermaid}\n' + $('code').value + '\n```', 'Quarto blok skopírovaný ✓'));
+  copyText('```{mermaid}\n' + $('code').value + '\n```', t('toast.quartoCopied')));
 
-// ---------------------------------------------------------------- import mermaid kódu
-// Súbor uložený týmto editorom nesie rozloženie v komentári (mermaid ho ignoruje).
+// ---------------------------------------------------------------- Mermaid code import
+// A file saved by this editor carries the layout in a comment (Mermaid ignores it).
 const LAYOUT_TAG = '%% mermaid-editor-layout:';
 
-const OPENERS = [   // najdlhšie najprv
+const OPENERS = [   // longest first
   ['([', '])', 'stadium'], ['[[', ']]', 'subroutine'], ['[(', ')]', 'cylinder'],
   ['((', '))', 'circle'], ['{{', '}}', 'hexagon'], ['[/', '/]', 'parallelogram'],
   ['[\\', '\\]', 'parallelogram'], ['[/', '\\]', 'parallelogram'], ['[\\', '/]', 'parallelogram'],
@@ -547,7 +552,7 @@ const unquote = (s) => {
   return s.replace(/#quot;/g, '"');
 };
 
-// prečíta "id" alebo "id<tvar>text<koniec>" od začiatku reťazca
+// reads "id" or "id<shape>text<end>" from the start of the string
 function readNode(s) {
   const m = s.match(ID_RE);
   if (!m) return null;
@@ -575,7 +580,7 @@ function readNode(s) {
 
 const OTHER_DIAGRAM_RE = /^(sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|mindmap|journey|gitGraph|timeline|quadrantChart|xychart|block|sankey|requirementDiagram|C4\w*|architecture|packet|kanban|radar)\b/i;
 
-// z dlhšieho textu (napr. Quarto/Markdown) vyberie samotný mermaid diagram
+// extracts the Mermaid diagram itself from a longer text (e.g. Quarto/Markdown)
 function extractMermaid(text) {
   const blocks = [...text.matchAll(/```+\s*\{?\s*mermaid[^\n]*\n([\s\S]*?)```/gi)].map((m) => m[1]);
   if (blocks.length) return blocks.find((b) => /^\s*(flowchart|graph)\b/im.test(b)) || blocks[0];
@@ -590,7 +595,7 @@ function parseMermaid(src) {
   src = extractMermaid(src);
   const first = src.split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('%%') && !l.startsWith('---'));
   if (first && OTHER_DIAGRAM_RE.test(first)) {
-    throw new Error('Podporovaný je iba diagram typu flowchart/graph (nie ' + first.split(/\s/)[0] + ').');
+    throw new Error(t('err.unsupported', first.split(/\s/)[0]));
   }
 
   let dir = 'TB', found = false;
@@ -613,7 +618,7 @@ function parseMermaid(src) {
       if (ci > 0 && nodes.has(st[1])) nodes.get(st[1]).color = ci;
       continue;
     }
-    // reťazec: skupina (spojenie skupina)*, skupina = uzol (& uzol)*
+    // chain: group (link group)*, group = node (& node)*
     const readGroup = () => {
       const ids = [];
       for (;;) {
@@ -643,11 +648,11 @@ function parseMermaid(src) {
       prev = next;
     }
   }
-  if (!found && !nodes.size) throw new Error('Nenašiel som flowchart diagram.');
+  if (!found && !nodes.size) throw new Error(t('err.noFlowchart'));
   return autoLayout(dir, [...nodes.values()], edges);
 }
 
-// jednoduché vrstvové rozloženie (spätné hrany sa pri vrstvení ignorujú)
+// simple layered layout (back edges are ignored when ranking)
 function autoLayout(dir, nodes, edges) {
   const ids = nodes.map((n) => n.id);
   const out = new Map(ids.map((id) => [id, []]));
@@ -687,13 +692,13 @@ function autoLayout(dir, nodes, edges) {
     edges: edges.map((e, i) => ({ id: 'e' + (i + 1), ...e })),
   };
   res.edgeNext = res.edges.length + 1;
-  // ďalšie nové uzly dostanú id, ktoré sa nebije s existujúcimi
+  // new nodes get ids that do not clash with existing ones
   res.nextId = 1 + Math.max(0, ...res.nodes.map((n) => +(n.id.match(/^n(\d+)$/) || [0, 0])[1]));
   return res;
 }
 
-// ---------------------------------------------------------------- súbory (uloženie / otvorenie)
-let fileHandle = null;   // Chrome/Edge: priamy zápis do otvoreného súboru
+// ---------------------------------------------------------------- files (save / open)
+let fileHandle = null;   // Chrome/Edge: write directly to the opened file
 const canPick = 'showSaveFilePicker' in window;
 
 function fileContent() {
@@ -727,22 +732,22 @@ async function save(asNew = false) {
       const w = await fileHandle.createWritable();
       await w.write(fileContent());
       await w.close();
-      toast('Uložené: ' + fileHandle.name);
+      toast(t('toast.saved', fileHandle.name));
     } else {
       download(baseName() + '.mmd', fileContent(), 'text/plain;charset=utf-8');
-      toast('Stiahnuté: ' + baseName() + '.mmd');
+      toast(t('toast.downloaded', baseName() + '.mmd'));
     }
   } catch (err) {
-    if (err.name !== 'AbortError') toast('Chyba pri ukladaní: ' + err.message);
+    if (err.name !== 'AbortError') toast(t('toast.saveError', err.message));
   }
 }
 
 function loadText(text, name, handle = null, msg = null) {
   let next;
-  const t = text.trim();
-  if (t.startsWith('{')) next = JSON.parse(t);       // .json z lokálnej (Python) verzie
+  const trimmed = text.trim();
+  if (trimmed.startsWith('{')) next = JSON.parse(trimmed);   // .json from the local (Python) version
   else next = parseMermaid(text);
-  if (!next || !Array.isArray(next.nodes) || !Array.isArray(next.edges)) throw new Error('Neznámy formát súboru.');
+  if (!next || !Array.isArray(next.nodes) || !Array.isArray(next.edges)) throw new Error(t('err.unknownFormat'));
   next.dir ||= 'TB';
   next.nextId ||= next.nodes.length + 1;
   next.edgeNext ||= next.edges.length + 1;
@@ -751,17 +756,17 @@ function loadText(text, name, handle = null, msg = null) {
   fileHandle = handle;
   setName(name);
   update();
-  toast(msg || 'Otvorené: ' + name);
+  toast(msg || t('toast.opened', name));
 }
 
-// ---------------------------------------------------------------- vloženie kódu zo schránky
+// ---------------------------------------------------------------- paste code from the clipboard
 function importFromText(text) {
-  if (!text || !text.trim()) { toast('Schránka je prázdna'); return false; }
+  if (!text || !text.trim()) { toast(t('toast.clipboardEmpty')); return false; }
   try {
-    loadText(text, $('saveName').value || 'diagram', null, 'Diagram vložený zo schránky (⌘Z vráti pôvodný)');
+    loadText(text, $('saveName').value || 'diagram', null, t('toast.pasted'));
     return true;
   } catch (err) {
-    toast('Nepodarilo sa načítať: ' + err.message);
+    toast(t('toast.loadFailed', err.message));
     return false;
   }
 }
@@ -772,11 +777,11 @@ $('btnPaste').addEventListener('click', async () => {
   dlg.returnValue = '';
   dlg.showModal();
   ta.focus();
-  // ak prehliadač dovolí čítať schránku, rovno ju predvyplníme
+  // if the browser allows reading the clipboard, prefill it
   try {
     const clip = await navigator.clipboard.readText();
     if (clip && !ta.value) { ta.value = clip; ta.select(); }
-  } catch (_) { /* bez povolenia – používateľ vloží cez ⌘V */ }
+  } catch (_) { /* no permission – the user pastes with ⌘V */ }
 });
 $('pasteDialog').addEventListener('close', () => {
   if ($('pasteDialog').returnValue === 'ok') importFromText($('pasteText').value);
@@ -785,7 +790,7 @@ $('pasteText').addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); $('pasteOk').click(); }
 });
 
-// ⌘V mimo textových polí = načítať diagram zo schránky
+// ⌘V outside text fields = load a diagram from the clipboard
 document.addEventListener('paste', (ev) => {
   const el = document.activeElement;
   if (el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable)) return;
@@ -801,7 +806,7 @@ async function openFile() {
         types: [{ description: 'Mermaid / JSON', accept: { 'text/plain': ['.mmd', '.mermaid', '.md', '.txt'], 'application/json': ['.json'] } }],
       });
       const f = await h.getFile();
-      // .json z Python verzie neprepisujeme – uloženie pôjde do nového .mmd
+      // do not overwrite .json from the Python version – saving goes to a new .mmd
       loadText(await f.text(), f.name, /\.json$/i.test(f.name) ? null : h);
     } catch (err) {
       if (err.name !== 'AbortError') toast('Chyba: ' + err.message);
@@ -817,7 +822,7 @@ $('fileInput').addEventListener('change', async (ev) => {
   try { loadText(await f.text(), f.name); } catch (err) { toast('Chyba: ' + err.message); }
 });
 
-// pretiahnutie súboru do okna
+// dropping a file onto the window
 let dragDepth = 0;
 window.addEventListener('dragenter', (ev) => {
   if (ev.dataTransfer?.types.includes('Files')) { dragDepth++; document.body.classList.add('dragging'); ev.preventDefault(); }
@@ -842,7 +847,7 @@ $('btnSave').addEventListener('click', () => save(false));
 $('btnSaveAs').addEventListener('click', () => save(true));
 $('btnOpen').addEventListener('click', openFile);
 $('btnNew').addEventListener('click', () => {
-  if (state.nodes.length && !confirm('Začať nový diagram? (aktuálny sa dá vrátiť cez ↶)')) return;
+  if (state.nodes.length && !confirm(t('confirm.new'))) return;
   pushUndo();
   state = { dir: state.dir, nextId: 1, edgeNext: 1, nodes: [], edges: [] };
   sel = null; fileHandle = null;
@@ -851,7 +856,7 @@ $('btnNew').addEventListener('click', () => {
 });
 $('btnSvg').addEventListener('click', () => {
   const s = document.querySelector('#preview svg');
-  if (!s) { toast('Náhľad ešte nie je vykreslený'); return; }
+  if (!s) { toast(t('toast.previewNotReady')); return; }
   download(baseName() + '.svg', new XMLSerializer().serializeToString(s), 'image/svg+xml');
 });
 
@@ -862,12 +867,24 @@ window.addEventListener('keydown', (ev) => {
   else if (k === 'o') { ev.preventDefault(); openFile(); }
 });
 
-// ---------------------------------------------------------------- štart
+// ---------------------------------------------------------------- language switch
+const langSel = $('lang');
+langSel.value = LANG;
+langSel.addEventListener('change', (ev) => setLang(ev.target.value));
+window.addEventListener('langchange', () => {
+  langSel.value = LANG;
+  fillSelects();
+  update({ save: false });
+  if (!window.mermaid) renderPreview($('code').value);
+});
+
+// ---------------------------------------------------------------- start
+applyI18n();
 if (window.mermaid) mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' });
 try {
   const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
   if (saved && Array.isArray(saved.nodes)) state = saved;
-} catch (_) { /* ignorovať */ }
+} catch (_) { /* ignore */ }
 update({ save: false });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

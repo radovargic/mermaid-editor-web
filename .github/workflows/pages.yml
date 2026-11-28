@@ -1,5 +1,5 @@
-# Nasadí priečinok web/ na GitHub Pages pri každom pushi do main.
-# V repozitári treba raz nastaviť: Settings → Pages → Source: GitHub Actions.
+# Deploys the web/ folder to GitHub Pages on every push to main.
+# One-time repository setting: Settings → Pages → Source: GitHub Actions.
 name: Pages
 
 on:

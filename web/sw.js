@@ -1,7 +1,7 @@
-// Service worker: editor funguje aj offline (sieť má prednosť, cache je záloha).
-const CACHE = 'mermaid-editor-v2';
+// Service worker: the editor works offline too (network first, cache as fallback).
+const CACHE = 'mermaid-editor-v3';
 const ASSETS = [
-  './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
+  './', 'index.html', 'style.css', 'i18n.js', 'app.js', 'manifest.webmanifest',
   'vendor/mermaid.min.js',
   'icons/favicon-64.png', 'icons/apple-touch-icon.png',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',

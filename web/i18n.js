@@ -1,0 +1,236 @@
+// UI translations (Slovak / English).
+// Language: the user's choice from the selector (stored in localStorage), otherwise English.
+'use strict';
+
+const LANG_KEY = 'mermaidWebEditor.lang';
+
+const STRINGS = {
+  en: {
+    'btn.new': 'New',
+    'btn.new.title': 'New empty diagram',
+    'btn.open': 'Open…',
+    'btn.open.title': 'Open a .mmd or .json file (⌘O); you can also drop a file onto the window',
+    'btn.paste': 'Paste code',
+    'btn.paste.title': 'Load Mermaid code from the clipboard (or press ⌘V on the canvas)',
+    'save.name.placeholder': 'file name',
+    'save.name.title': 'File name used when saving',
+    'btn.save': 'Save',
+    'btn.save.title': 'Save (⌘S)',
+    'btn.saveAs': 'Save as…',
+    'btn.saveAs.title': 'Save as a new file (⇧⌘S)',
+    'lang.title': 'Language',
+
+    'tb.dir': 'Direction',
+    'tb.addNode': '+ Node',
+    'tb.text': 'Text',
+    'tb.shape': 'Shape',
+    'tb.color': 'Color',
+    'tb.edge': 'Link',
+    'tb.delete': 'Delete',
+    'tb.undo.title': 'Undo (⌘Z)',
+    'tb.redo.title': 'Redo (⇧⌘Z)',
+    'prop.placeholder': 'select a node / link',
+    'prop.edgePlaceholder': 'link label (optional)',
+
+    'hint': '<b>Double-click</b> the canvas = new node · ' +
+      '<b>drag from the dot</b> (or Shift + drag a node) = link; dropping on empty space creates a new node · ' +
+      '<b>double-click</b> a node/link = edit text (<code>&lt;br&gt;</code> = line break) · ' +
+      '<b>Del</b> = delete · <b>⌘Z</b> = undo · <b>⌘S</b> = save · <b>⌘V</b> = paste Mermaid code',
+
+    'panel.code': 'Mermaid code',
+    'btn.copy': 'Copy',
+    'btn.copyQuarto': 'Copy for Quarto',
+    'btn.copyQuarto.title': 'Wraps the code in a ```{mermaid} … ``` block',
+    'panel.preview': 'Preview',
+    'btn.svg': 'Download SVG',
+    'btn.svg.title': 'Download the rendered diagram as SVG',
+
+    'paste.heading': 'Paste Mermaid code',
+    'paste.text': 'Paste the diagram code (⌘V). It can also be a whole <code>```{mermaid} … ```</code> block or text that contains one.',
+    'paste.placeholder': 'flowchart TB\n    A[Start] --> B{Question?}\n    B -->|yes| C[End]',
+    'paste.cancel': 'Cancel',
+    'paste.ok': 'Load',
+    'drop.hint': 'Drop a .mmd / .json file to open it',
+
+    'shape.rect': 'Rectangle',
+    'shape.round': 'Rounded',
+    'shape.stadium': 'Stadium',
+    'shape.subroutine': 'Subroutine',
+    'shape.cylinder': 'Database',
+    'shape.circle': 'Circle',
+    'shape.rhombus': 'Decision',
+    'shape.hexagon': 'Hexagon',
+    'shape.parallelogram': 'Input/output',
+
+    'edge.arrow': 'arrow -->',
+    'edge.open': 'line ---',
+    'edge.dotted': 'dotted -.->',
+    'edge.dottedOpen': 'dotted -.-',
+    'edge.thick': 'thick ==>',
+    'edge.both': 'two-way <-->',
+
+    'color.default': 'default',
+    'color.blue': 'blue',
+    'color.green': 'green',
+    'color.yellow': 'yellow',
+    'color.orange': 'orange',
+    'color.red': 'red',
+    'color.purple': 'purple',
+    'color.gray': 'gray',
+
+    'example.start': 'Start',
+    'example.process': 'Process',
+    'example.done': 'Done?',
+    'example.no': 'no',
+    'node.default': 'Node',
+
+    'preview.unavailable': 'Preview is not available (mermaid.js failed to load). The code on the left works anyway.',
+    'preview.error': 'Error in Mermaid code:',
+    'toast.copied': 'Mermaid code copied ✓',
+    'toast.quartoCopied': 'Quarto block copied ✓',
+    'toast.saved': 'Saved: {0}',
+    'toast.downloaded': 'Downloaded: {0}',
+    'toast.saveError': 'Error while saving: {0}',
+    'toast.opened': 'Opened: {0}',
+    'toast.clipboardEmpty': 'The clipboard is empty',
+    'toast.pasted': 'Diagram pasted from the clipboard (⌘Z restores the previous one)',
+    'toast.loadFailed': 'Could not load: {0}',
+    'toast.error': 'Error: {0}',
+    'toast.previewNotReady': 'The preview has not been rendered yet',
+    'err.unsupported': 'Only flowchart/graph diagrams are supported (not {0}).',
+    'err.noFlowchart': 'No flowchart diagram found.',
+    'err.unknownFormat': 'Unknown file format.',
+    'confirm.new': 'Start a new diagram? (the current one can be restored with ↶)',
+  },
+
+  sk: {
+    'btn.new': 'Nový',
+    'btn.new.title': 'Nový prázdny diagram',
+    'btn.open': 'Otvoriť…',
+    'btn.open.title': 'Otvoriť .mmd alebo .json (⌘O); súbor môžeš aj pretiahnuť do okna',
+    'btn.paste': 'Vložiť kód',
+    'btn.paste.title': 'Načítať mermaid kód zo schránky (alebo stlač ⌘V na ploche)',
+    'save.name.placeholder': 'názov súboru',
+    'save.name.title': 'Názov súboru pri ukladaní',
+    'btn.save': 'Uložiť',
+    'btn.save.title': 'Uložiť (⌘S)',
+    'btn.saveAs': 'Uložiť ako…',
+    'btn.saveAs.title': 'Uložiť ako nový súbor (⇧⌘S)',
+    'lang.title': 'Jazyk',
+
+    'tb.dir': 'Smer',
+    'tb.addNode': '+ Uzol',
+    'tb.text': 'Text',
+    'tb.shape': 'Tvar',
+    'tb.color': 'Farba',
+    'tb.edge': 'Spojenie',
+    'tb.delete': 'Zmazať',
+    'tb.undo.title': 'Späť (⌘Z)',
+    'tb.redo.title': 'Znova (⇧⌘Z)',
+    'prop.placeholder': 'vyber uzol / spojenie',
+    'prop.edgePlaceholder': 'popis spojenia (nepovinný)',
+
+    'hint': '<b>Dvojklik</b> na plochu = nový uzol · ' +
+      '<b>ťahaj z bodky</b> (alebo Shift + ťahaj uzol) = spojenie, pustenie do prázdna vytvorí nový uzol · ' +
+      '<b>dvojklik</b> na uzol/spojenie = úprava textu (<code>&lt;br&gt;</code> = nový riadok) · ' +
+      '<b>Del</b> = zmazať · <b>⌘Z</b> = späť · <b>⌘S</b> = uložiť · <b>⌘V</b> = vložiť mermaid kód',
+
+    'panel.code': 'Mermaid kód',
+    'btn.copy': 'Kopírovať',
+    'btn.copyQuarto': 'Kopírovať pre Quarto',
+    'btn.copyQuarto.title': 'Obalí kód do bloku ```{mermaid} … ```',
+    'panel.preview': 'Náhľad',
+    'btn.svg': 'Stiahnuť SVG',
+    'btn.svg.title': 'Stiahnuť vykreslený diagram ako SVG',
+
+    'paste.heading': 'Vložiť mermaid kód',
+    'paste.text': 'Vlož kód diagramu (⌘V). Môže byť aj celý blok <code>```{mermaid} … ```</code> alebo text, ktorý taký blok obsahuje.',
+    'paste.placeholder': 'flowchart TB\n    A[Začiatok] --> B{Otázka?}\n    B -->|áno| C[Koniec]',
+    'paste.cancel': 'Zrušiť',
+    'paste.ok': 'Načítať',
+    'drop.hint': 'Pusť súbor .mmd / .json na otvorenie',
+
+    'shape.rect': 'Obdĺžnik',
+    'shape.round': 'Zaoblený',
+    'shape.stadium': 'Štadión',
+    'shape.subroutine': 'Podprogram',
+    'shape.cylinder': 'Databáza',
+    'shape.circle': 'Kruh',
+    'shape.rhombus': 'Rozhodnutie',
+    'shape.hexagon': 'Šesťuholník',
+    'shape.parallelogram': 'Vstup/výstup',
+
+    'edge.arrow': 'šípka -->',
+    'edge.open': 'čiara ---',
+    'edge.dotted': 'bodkovaná -.->',
+    'edge.dottedOpen': 'bodkovaná -.-',
+    'edge.thick': 'hrubá ==>',
+    'edge.both': 'obojsmerná <-->',
+
+    'color.default': 'predvolená',
+    'color.blue': 'modrá',
+    'color.green': 'zelená',
+    'color.yellow': 'žltá',
+    'color.orange': 'oranžová',
+    'color.red': 'červená',
+    'color.purple': 'fialová',
+    'color.gray': 'sivá',
+
+    'example.start': 'Štart',
+    'example.process': 'Spracovanie',
+    'example.done': 'Hotovo?',
+    'example.no': 'nie',
+    'node.default': 'Uzol',
+
+    'preview.unavailable': 'Náhľad nie je dostupný (mermaid.js sa nenačítal). Kód vľavo funguje aj tak.',
+    'preview.error': 'Chyba v mermaid kóde:',
+    'toast.copied': 'Mermaid kód skopírovaný ✓',
+    'toast.quartoCopied': 'Quarto blok skopírovaný ✓',
+    'toast.saved': 'Uložené: {0}',
+    'toast.downloaded': 'Stiahnuté: {0}',
+    'toast.saveError': 'Chyba pri ukladaní: {0}',
+    'toast.opened': 'Otvorené: {0}',
+    'toast.clipboardEmpty': 'Schránka je prázdna',
+    'toast.pasted': 'Diagram vložený zo schránky (⌘Z vráti pôvodný)',
+    'toast.loadFailed': 'Nepodarilo sa načítať: {0}',
+    'toast.error': 'Chyba: {0}',
+    'toast.previewNotReady': 'Náhľad ešte nie je vykreslený',
+    'err.unsupported': 'Podporovaný je iba diagram typu flowchart/graph (nie {0}).',
+    'err.noFlowchart': 'Nenašiel som flowchart diagram.',
+    'err.unknownFormat': 'Neznámy formát súboru.',
+    'confirm.new': 'Začať nový diagram? (aktuálny sa dá vrátiť cez ↶)',
+  },
+};
+
+function detectLang() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved && STRINGS[saved]) return saved;
+  } catch (_) { /* storage unavailable */ }
+  return 'en';
+}
+
+let LANG = detectLang();
+
+// t('toast.saved', name) -> "Saved: name"
+function t(key, ...args) {
+  const s = (STRINGS[LANG] && STRINGS[LANG][key]) ?? STRINGS.en[key] ?? key;
+  return s.replace(/\{(\d+)\}/g, (_, i) => (args[i] ?? ''));
+}
+
+// Translate static elements marked with data-i18n* attributes.
+function applyI18n(root = document) {
+  document.documentElement.lang = LANG;
+  root.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  root.querySelectorAll('[data-i18n-html]').forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
+  root.querySelectorAll('[data-i18n-title]').forEach((el) => { el.title = t(el.dataset.i18nTitle); });
+  root.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+}
+
+function setLang(lang) {
+  if (!STRINGS[lang] || lang === LANG) return;
+  LANG = lang;
+  try { localStorage.setItem(LANG_KEY, lang); } catch (_) { /* storage unavailable */ }
+  applyI18n();
+  window.dispatchEvent(new Event('langchange'));
+}

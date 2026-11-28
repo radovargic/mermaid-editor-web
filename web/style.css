@@ -63,7 +63,7 @@ main {
 #preview svg { max-width: 100%; height: auto; }
 #preview .err { color: #b91c1c; font-size: 13px; white-space: pre-wrap; }
 
-/* plátno */
+/* canvas */
 .node { cursor: move; }
 .node text { pointer-events: none; font-size: 14px; fill: #111; }
 .node .handle { fill: var(--accent); stroke: #fff; stroke-width: 2; opacity: 0; cursor: crosshair; transition: opacity .1s; }
@@ -79,7 +79,7 @@ main {
 }
 #toast.show { opacity: .95; transform: translateX(-50%) translateY(0); }
 
-/* webová verzia: pretiahnutie súboru */
+/* web version: dropping a file */
 #dropHint {
   position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
   background: rgba(37, 99, 235, .12); border: 3px dashed var(--accent);
@@ -87,7 +87,7 @@ main {
 }
 body.dragging #dropHint { display: flex; }
 
-/* okno „Vložiť kód“ */
+/* "Paste code" dialog */
 #pasteDialog {
   border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px;
   width: min(720px, calc(100vw - 32px)); box-shadow: 0 20px 50px rgba(0, 0, 0, .25);

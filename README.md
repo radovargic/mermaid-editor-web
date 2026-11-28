@@ -1,89 +1,94 @@
 # Mermaid Editor Web
 
-Jednoduchý offline editor [Mermaid](https://mermaid.js.org) diagramov typu `flowchart`.
-Diagram sa kreslí myšou (uzly, šípky, popisy, farby) a vedľa sa priebežne generuje Mermaid kód a náhľad.
-Výsledný súbor `.mmd` sa dá priamo použiť v Quarte, Markdowne alebo na GitHube.
+*[Slovenská verzia](README.sk.md)*
 
-Celá aplikácia je statické HTML + JavaScript, nepotrebuje server ani Python.
-`mermaid.js` je pribalený, takže editor funguje aj bez internetu a diagramy sa nikam neodosielajú.
+A simple offline editor for [Mermaid](https://mermaid.js.org) `flowchart` diagrams.
+You draw the diagram with the mouse (nodes, links, labels, colors) and the Mermaid code and a live preview are generated next to it.
+The resulting `.mmd` file can be used directly in Quarto, Markdown or on GitHub.
 
-## Použitie
+The whole app is static HTML + JavaScript; it needs no server and no Python.
+`mermaid.js` is bundled, so the editor works without internet access and diagrams are never sent anywhere.
+The interface is in English by default; Slovak can be selected in the top-right corner (the choice is remembered).
 
-### A. Priamo v prehliadači (odporúčané)
+## Usage
 
-Otvor **https://radovargic.github.io/mermaid-editor-web/** (najlepšie v Chrome alebo Edge).
+### A. In the browser (recommended)
 
-Inštalácia ako aplikácia do Docku a Spotlightu:
+Open **https://radovargic.github.io/mermaid-editor-web/** (Chrome or Edge work best).
 
-- **Chrome / Edge:** ikona inštalácie v adresnom riadku, alebo *⋮ → Prenášať, uložiť a zdieľať → Inštalovať stránku ako aplikáciu*.
-- **Safari:** *Súbor → Pridať do Docku*.
+To install it as an app in the Dock and Spotlight:
 
-Takto nainštalovaná aplikácia funguje aj offline.
+- **Chrome / Edge:** the install icon in the address bar, or *⋮ → Cast, save and share → Install page as app*.
+- **Safari:** *File → Add to Dock*.
 
-### B. Aplikácia pre macOS (DMG)
+An app installed this way also works offline.
 
-1. Stiahni `MermaidEditorWeb-<verzia>.dmg` z [Releases](../../releases/latest).
-2. Otvor DMG a pretiahni **Mermaid Editor Web** do priečinka **Applications**.
-3. Pri prvom spustení macOS upozorní, že aplikáciu nevie overiť (nie je podpísaná certifikátom Apple Developer):
-    1. klikni na *Hotovo*,
-    2. otvor *Systémové nastavenia → Súkromie a bezpečnosť*,
-    3. dole pri hlásení o zablokovanej aplikácii klikni na *Napriek tomu otvoriť*.
+### B. macOS app (DMG)
 
-   Stačí to urobiť raz.
-   Alternatívne v Termináli: `xattr -dr com.apple.quarantine "/Applications/Mermaid Editor Web.app"`.
+1. Download `MermaidEditorWeb-<version>.dmg` from [Releases](../../releases/latest).
+2. Open the DMG and drag **Mermaid Editor Web** into the **Applications** folder.
+3. On first launch macOS warns that it cannot verify the app (it is not signed with an Apple Developer certificate):
+    1. click *Done*,
+    2. open *System Settings → Privacy & Security*,
+    3. at the bottom, next to the message about the blocked app, click *Open Anyway*.
 
-Aplikácia otvorí editor v samostatnom okne Google Chrome alebo Microsoft Edge, inak v predvolenom prehliadači.
+   You only need to do this once.
+   Alternatively, in Terminal: `xattr -dr com.apple.quarantine "/Applications/Mermaid Editor Web.app"`.
 
-## Ukladanie a otváranie
+The app opens the editor in its own Google Chrome or Microsoft Edge window, otherwise in the default browser.
 
-- **Uložiť** (⌘S) zapíše súbor `.mmd`: na začiatku je čistý Mermaid kód, na konci komentár `%% mermaid-editor-layout: …` s rozložením pre editor.
-  Mermaid aj Quarto (`%%| file: diagram.mmd`) komentár ignorujú.
-    - Chrome / Edge: otvorí sa okno *Uložiť ako*, ďalšie *Uložiť* prepisuje ten istý súbor.
-    - Safari / Firefox: súbor sa stiahne do priečinka *Stiahnuté*.
-- **Otvoriť…** (⌘O) alebo pretiahnutie súboru do okna načíta:
-    - `.mmd` uložený týmto editorom (s presným rozložením),
-    - bežný Mermaid `flowchart` / `graph` kód (rozloženie sa dopočíta; `subgraph`, `classDef`, `linkStyle` a pod. sa ignorujú).
-- **Vložiť kód** alebo ⌘V na ploche vloží Mermaid kód zo schránky; funguje aj blok ```` ```{mermaid} ```` alebo celý Markdown text (použije sa prvý flowchart).
-- **Stiahnuť SVG** uloží vykreslený náhľad ako obrázok.
-- Rozpracovaný diagram si prehliadač pamätá aj po zatvorení.
+## Saving and opening
 
-## Vývoj
+- **Save** (⌘S) writes a `.mmd` file: plain Mermaid code first, then a `%% mermaid-editor-layout: …` comment with the editor layout.
+  Mermaid and Quarto (`%%| file: diagram.mmd`) ignore the comment.
+    - Chrome / Edge: a *Save as* dialog opens; subsequent saves overwrite the same file.
+    - Safari / Firefox: the file is downloaded to the *Downloads* folder.
+- **Open…** (⌘O) or dropping a file onto the window loads:
+    - a `.mmd` file saved by this editor (with its exact layout),
+    - plain Mermaid `flowchart` / `graph` code (the layout is computed; `subgraph`, `classDef`, `linkStyle` etc. are ignored).
+- **Paste code**, or ⌘V on the canvas, loads Mermaid code from the clipboard; a ```` ```{mermaid} ```` block or a whole Markdown text also works (the first flowchart is used).
+- **Download SVG** saves the rendered preview as an image.
+- The browser remembers the diagram you are working on, even after closing it.
+
+## Development
 
 ```
-web/          aplikácia (index.html, app.js, style.css, vendor/mermaid.min.js, PWA súbory)
-packaging/    spúšťač pre macOS (AppleScript), ikona, návod a skript na zostavenie DMG
-VERSION       aktuálna verzia
+web/          the app (index.html, app.js, i18n.js, style.css, vendor/mermaid.min.js, PWA files)
+packaging/    macOS launcher (AppleScript), icon, install notes and the DMG build script
+VERSION       current version
 ```
 
-Lokálne spustenie ako na webe:
+UI texts are in `web/i18n.js` (`en` and `sk`); to add a language, add another block there and an option to the `#lang` selector in `index.html`.
+
+Run locally, as on the web:
 
 ```bash
 python3 -m http.server 8790 --directory web
 ```
 
-a otvoriť http://127.0.0.1:8790/.
+and open http://127.0.0.1:8790/.
 
-Zostavenie DMG lokálne (výstup v `dist/`):
+Build the DMG locally (output in `dist/`):
 
 ```bash
 ./packaging/build_dmg.command
 ```
 
-### Nové vydanie
+### New release
 
-1. Pri zmene súborov v `web/` zvýš v `web/sw.js` číslo v `CACHE = 'mermaid-editor-vN'`, aby si prehliadače stiahli novú verziu.
-2. Zvýš verziu v súbore `VERSION` a commitni.
-3. Vytvor a pošli tag:
+1. When files in `web/` change, bump `CACHE = 'mermaid-editor-vN'` in `web/sw.js` so browsers fetch the new version.
+2. Bump the version in `VERSION` and commit.
+3. Create and push a tag:
 
    ```bash
    git tag v1.0.1
    git push origin main --tags
    ```
 
-Push do `main` nasadí web na GitHub Pages (workflow `pages.yml`).
-Tag `v*` zostaví DMG na macOS runneri a priloží ho k novému vydaniu v Releases (workflow `release.yml`).
+A push to `main` deploys the web app to GitHub Pages (workflow `pages.yml`; it can also be run manually from the *Actions* tab).
+A `v*` tag builds the DMG on a macOS runner and attaches it to a new release (workflow `release.yml`).
 
-## Licencia
+## License
 
-Kód editora: MIT, pozri [LICENSE](LICENSE).
-Pribalená knižnica Mermaid: MIT, pozri [web/vendor/LICENSE-mermaid.txt](web/vendor/LICENSE-mermaid.txt).
+Editor code: MIT, see [LICENSE](LICENSE).
+Bundled Mermaid library: MIT, see [web/vendor/LICENSE-mermaid.txt](web/vendor/LICENSE-mermaid.txt).
