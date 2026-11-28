@@ -20,6 +20,7 @@
   <h1>Mermaid Editor</h1>
   <div class="group">
     <button id="btnNew" data-i18n="btn.new" data-i18n-title="btn.new.title">New</button>
+    <button id="btnNewMindmap" data-i18n="btn.newMindmap" data-i18n-title="btn.newMindmap.title">New mindmap</button>
     <button id="btnOpen" data-i18n="btn.open" data-i18n-title="btn.open.title">Open…</button>
     <button id="btnPaste" data-i18n="btn.paste" data-i18n-title="btn.paste.title">Paste code</button>
     <input id="saveName" size="16" data-i18n-placeholder="save.name.placeholder" data-i18n-title="save.name.title">
@@ -41,7 +42,11 @@
 
 <main>
   <section id="left">
-    <div class="toolbar">
+    <div class="toolbar mmBar">
+      <span class="mmInfo" data-i18n-html="mm.info"></span>
+      <button id="btnConvert" class="primary" data-i18n="btn.convert" data-i18n-title="btn.convert.title">Convert to flowchart</button>
+    </div>
+    <div class="toolbar fcBar">
       <label><span data-i18n="tb.dir">Direction</span>
         <select id="dir">
           <option value="TB">TB ↓</option>

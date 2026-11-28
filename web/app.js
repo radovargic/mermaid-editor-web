@@ -293,7 +293,7 @@ function generateCode(nodes = state.nodes, edges = state.edges, dir = state.dir,
   for (const l of extra) lines.push('    ' + l);
   return lines.join('\n');
 }
-const codeOf = (st) => generateCode(st.nodes, st.edges, st.dir, st.extra || []);
+const codeOf = (st) => (st.kind === 'mindmap' ? st.text : generateCode(st.nodes, st.edges, st.dir, st.extra || []));
 // nodes in roughly the same row/column (±30 px) count as one rank
 const snapRow = (v) => Math.round(v / 60);
 
@@ -324,7 +324,9 @@ async function renderPreview(code) {
 // ---------------------------------------------------------------- update everything
 function update({ save = true } = {}) {
   render();
-  const gen = generateCode();
+  const mm = isMindmap(state);
+  $('left').classList.toggle('mindmap', mm);
+  const gen = codeOf(state);
   // Text typed in the code panel is kept (with its formatting and comments) as long as the
   // diagram has not been changed graphically since; any graphical change regenerates the code.
   if (cur.userText != null && gen !== cur.lastGen) { cur.userText = null; cur.textError = false; }
@@ -349,7 +351,7 @@ function restoreSnapshot(json) {
   const st = snap.st || snap;
   setState(st);
   cur.userText = snap.st ? snap.txt : null;
-  cur.lastGen = cur.userText != null ? generateCode() : null;
+  cur.lastGen = cur.userText != null ? codeOf(state) : null;
   cur.textError = false;
 }
 function pushUndo() {
@@ -505,7 +507,7 @@ function applyMarquee(d) {
 }
 
 svg.addEventListener('mousedown', (ev) => {
-  if (ev.button !== 0) return;
+  if (ev.button !== 0 || isMindmap(state)) return;
   document.activeElement?.blur?.();
   const p = svgPoint(ev);
   const g = ev.target.closest('[data-kind]');
@@ -601,6 +603,7 @@ window.addEventListener('mouseup', (ev) => {
 });
 
 svg.addEventListener('dblclick', (ev) => {
+  if (isMindmap(state)) return;
   const g = ev.target.closest('[data-kind]');
   if (!g) {
     const p = svgPoint(ev);
@@ -624,6 +627,7 @@ window.addEventListener('keydown', (ev) => {
   const typing = isTyping();
   const mod = ev.metaKey || ev.ctrlKey;
   const k = ev.key.toLowerCase();
+  if (isMindmap(state) && !(mod && (k === 'z' || k === 'y'))) return;   // a mindmap is edited as text
   if (mod && k === 'z' && !typing) {
     ev.preventDefault();
     ev.shiftKey ? redo() : undo();
@@ -672,6 +676,7 @@ function copySelection(cut = false) {
 
 function pasteComponents(data) {
   if (!data || !Array.isArray(data.nodes) || !data.nodes.length) return;
+  if (isMindmap(state)) { toast(t('toast.mindmapNoPaste')); return; }
   // shift the pasted copy while it would land exactly on existing nodes
   let off = 0;
   const taken = (dx) => data.nodes.some((n) => state.nodes.some((m) => Math.abs(m.x - (n.x + dx)) < 5 && Math.abs(m.y - (n.y + dx)) < 5));
@@ -754,13 +759,13 @@ function readNode(s) {
   return { id, text: null, shape: null, len: id.length };
 }
 
-const OTHER_DIAGRAM_RE = /^(sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|mindmap|journey|gitGraph|timeline|quadrantChart|xychart|block|sankey|requirementDiagram|C4\w*|architecture|packet|kanban|radar)\b/i;
+const OTHER_DIAGRAM_RE = /^(sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|journey|gitGraph|timeline|quadrantChart|xychart|block|sankey|requirementDiagram|C4\w*|architecture|packet|kanban|radar)\b/i;
 
 // extracts the Mermaid diagram itself from a longer text (e.g. Quarto/Markdown)
 function extractMermaid(text) {
   const blocks = [...text.matchAll(/```+\s*\{?\s*mermaid[^\n]*\n([\s\S]*?)```/gi)].map((m) => m[1]);
   if (blocks.length) return blocks.find((b) => /^\s*(flowchart|graph)\b/im.test(b)) || blocks[0];
-  const h = text.match(/^[ \t]*(flowchart|graph)\b/im);
+  const h = text.match(/^[ \t]*(flowchart|graph|mindmap)\b/im);
   return h ? text.slice(h.index) : text;
 }
 
@@ -768,7 +773,7 @@ function extractMermaid(text) {
 // header are kept; from a longer Markdown/Quarto text only the diagram is taken
 function mermaidSource(text) {
   if (/```/.test(text)) return extractMermaid(text);
-  const h = text.match(/^[ \t]*(flowchart|graph)\b/im);
+  const h = text.match(/^[ \t]*(flowchart|graph|mindmap)\b/im);
   if (!h) return text;
   const before = text.slice(0, h.index).split('\n').map((l) => l.trim());
   const onlyPreamble = before.every((l) => !l || l.startsWith('%%') || l.startsWith('---') || /^[\w-]+:/.test(l));
@@ -932,12 +937,12 @@ function autoLayout(dir, nodes, edges) {
 // ---------------------------------------------------------------- tabs
 const UNTITLED = 'diagram';
 
-function untitledName() {
+function untitledName(base = UNTITLED) {
   const names = new Set(tabs.map((tb) => tb.name));
-  if (!names.has(UNTITLED)) return UNTITLED;
+  if (!names.has(base)) return base;
   let i = 2;
-  while (names.has(`${UNTITLED} ${i}`)) i++;
-  return `${UNTITLED} ${i}`;
+  while (names.has(`${base} ${i}`)) i++;
+  return `${base} ${i}`;
 }
 function makeTab(st, name, handle = null, dirty = false) {
   return { id: 't' + tabSeq++, name: name || untitledName(), state: st, undo: [], redo: [], fileHandle: handle, dirty, sel: emptySel(), scroll: null,
@@ -1037,6 +1042,7 @@ const canPick = 'showSaveFilePicker' in window;   // Chrome/Edge: write directly
 
 function fileContent(tb = cur) {
   const st = tb.state;
+  if (isMindmap(st)) return (tb.userText != null && !tb.textError ? tb.userText : st.text).replace(/\s+$/, '') + '\n';
   const layout = { dir: st.dir, nextId: st.nextId, edgeNext: st.edgeNext, nodes: st.nodes, edges: st.edges, extra: st.extra || [] };
   const code = tb.userText != null && !tb.textError ? tb.userText.replace(/\s+$/, '') : codeOf(st);
   return code + '\n\n' + LAYOUT_TAG + ' ' + JSON.stringify(layout) + '\n';
@@ -1097,18 +1103,21 @@ function loadText(text, name, handle = null, msg = null) {
     // the Mermaid text decides the content; a layout saved by this editor only the positions
     const tagLine = text.split('\n').find((l) => l.trim().startsWith(LAYOUT_TAG));
     const body = text.split('\n').filter((l) => !l.trim().startsWith(LAYOUT_TAG)).join('\n');
-    next = parseMermaid(body, { useLayoutTag: false });
-    if (tagLine) {
+    if (isMindmapText(mermaidSource(body))) {
+      src = mermaidSource(body).replace(/\s+$/, '');
+      next = parseMindmap(src);
+    } else next = parseMermaid(body, { useLayoutTag: false });
+    if (tagLine && !isMindmap(next)) {
       try { next = mergeLayout(next, JSON.parse(tagLine.trim().slice(LAYOUT_TAG.length))); } catch (_) { /* keep automatic layout */ }
     }
-    src = mermaidSource(body).replace(/\s+$/, '');
+    if (!isMindmap(next)) src = mermaidSource(body).replace(/\s+$/, '');
   }
   if (!validState(next)) throw new Error(t('err.unknownFormat'));
   next.extra ||= [];
   next.dir ||= 'TB';
   next.nextId ||= next.nodes.length + 1;
   next.edgeNext ||= next.edges.length + 1;
-  const title = stripExt(name || '') || null;
+  const title = stripExt(name || '') || (isMindmap(next) ? untitledName('mindmap') : null);
   const unsupported = !!next.unsupported;
   delete next.unsupported;
   const useText = (tb) => {
@@ -1266,7 +1275,9 @@ async function syncFromText(tb = cur, text = codeArea.value) {
     try { await mermaid.parse(text); } catch (e) { err = e; }
   }
   if (!err) {
-    try { parsed = parseMermaid(text, { useLayoutTag: false }); } catch (e) { err = e; }
+    try {
+      parsed = isMindmapText(text) ? parseMindmap(text) : parseMermaid(text, { useLayoutTag: false });
+    } catch (e) { err = e; }
   }
   if (seq !== textSeq) return;   // newer text is already being processed
   if (err) {
@@ -1289,7 +1300,7 @@ async function syncFromText(tb = cur, text = codeArea.value) {
   tb.textWarn = !!parsed.unsupported;
   delete parsed.unsupported;
   parsed.edgeNext = parsed.edges.length + 1;
-  const next = mergeLayout(parsed, tb.state);
+  const next = isMindmap(parsed) || isMindmap(tb.state) ? parsed : mergeLayout(parsed, tb.state);
   tb.state = next;
   tb.userText = text;
   tb.lastGen = codeOf(next);
@@ -1312,13 +1323,160 @@ codeArea.addEventListener('input', () => {
 });
 codeArea.addEventListener('blur', () => { flushText(); });
 codeArea.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Tab' && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {   // Tab inserts 4 spaces
+  const v = codeArea.value, s = codeArea.selectionStart, e = codeArea.selectionEnd;
+  const lineStart = v.lastIndexOf('\n', s - 1) + 1;
+  if (ev.key === 'Tab' && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+    // Tab / Shift+Tab indent or outdent the current line(s); a mindmap uses 2 spaces, a flowchart 4
     ev.preventDefault();
-    document.execCommand('insertText', false, '    ');
+    const unit = isMindmapText(v) ? '  ' : '    ';
+    let lineEnd = v.indexOf('\n', e > s && v[e - 1] === '\n' ? e - 1 : e);
+    if (lineEnd < 0) lineEnd = v.length;
+    const block = v.slice(lineStart, lineEnd);
+    const out = block.split('\n').map((l) => (ev.shiftKey ? l.replace(new RegExp('^ {1,' + unit.length + '}'), '') : unit + l)).join('\n');
+    codeArea.setSelectionRange(lineStart, lineEnd);
+    document.execCommand('insertText', false, out);
+    if (s === e && !block.includes('\n')) {
+      const pos = Math.max(lineStart, s + out.length - block.length);
+      codeArea.setSelectionRange(pos, pos);
+    } else codeArea.setSelectionRange(lineStart, lineStart + out.length);
+  } else if (ev.key === 'Enter' && !ev.shiftKey && !ev.metaKey && !ev.ctrlKey && !ev.altKey && !ev.isComposing) {
+    // a new line starts with the same indentation (quick note-taking in a mindmap)
+    ev.preventDefault();
+    const indent = v.slice(lineStart, s).match(/^[ \t]*/)[0];
+    document.execCommand('insertText', false, '\n' + indent);
   } else if (ev.key === 'Escape') {
     codeArea.blur();
   }
 });
+
+// ---------------------------------------------------------------- mindmap
+// A mindmap tab is edited as text (indentation = hierarchy); the canvas shows the tree
+// read-only and "Convert to flowchart" turns it into an ordinary, graphically editable diagram.
+const isMindmap = (st) => !!st && st.kind === 'mindmap';
+
+// first meaningful line (after comments and front matter) is "mindmap"
+function isMindmapText(text) {
+  let front = false;
+  for (const raw of text.split('\n')) {
+    const l = raw.trim();
+    if (l === '---') { front = !front; continue; }
+    if (front || !l || l.startsWith('%%')) continue;
+    return /^mindmap\b/.test(l);
+  }
+  return false;
+}
+
+// node: "text", "id[text]", "id(text)", "id((text))", "id))text((", "id)text(", "id{{text}}"
+const MM_SHAPES = [['((', '))', 'circle'], ['))', '((', 'hexagon'], ['{{', '}}', 'hexagon'], [')', '(', 'round'], ['(', ')', 'round'], ['[', ']', 'rect']];
+function mmCleanText(s) {
+  s = s.trim();
+  if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) s = s.slice(1, -1);
+  if (s.length >= 2 && s.startsWith('`') && s.endsWith('`')) s = s.slice(1, -1);
+  return s.replace(/#quot;/g, '"').trim();
+}
+function mmNode(s) {
+  // like Mermaid: everything before the first shape bracket is the id (it may contain spaces)
+  const m = s.match(/^([^()[\]{}]*?)(\(\(|\)\)|\{\{|\(|\)|\[)/u);
+  if (m) {
+    for (const [open, close, shape] of MM_SHAPES) {
+      if (m[2] === open && s.endsWith(close) && s.length >= m[0].length + close.length) {
+        return { id: m[1].trim() || null, text: mmCleanText(s.slice(m[0].length, s.length - close.length)), shape };
+      }
+    }
+  }
+  return { id: null, text: mmCleanText(s), shape: 'round' };
+}
+
+function parseMindmap(src) {
+  const nodes = [], edges = [], stack = [];
+  const used = new Set();
+  let header = false, front = false, auto = 1;
+  for (const raw of src.split('\n')) {
+    const l = raw.trim();
+    if (!header) {
+      if (l === '---') front = !front;
+      else if (!front && /^mindmap\b/.test(l)) header = true;
+      continue;
+    }
+    if (!l || l.startsWith('%%') || l.startsWith('::icon') || l.startsWith(':::')) continue;
+    const indent = raw.match(/^[ \t]*/)[0].replace(/\t/g, '    ').length;
+    const r = mmNode(l);
+    let id = r.id && /^[\p{L}\p{N}_]+$/u.test(r.id) && !used.has(r.id) ? r.id : null;
+    while (!id) { const c = 'm' + auto++; if (!used.has(c)) id = c; }
+    used.add(id);
+    while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+    const parent = stack.length ? stack[stack.length - 1].id : null;
+    nodes.push({ id, text: r.text || id, shape: r.shape, color: 0, x: 0, y: 0 });
+    if (parent) edges.push({ id: 'e' + (edges.length + 1), from: parent, to: id, type: 'open', label: '' });
+    stack.push({ indent, id });
+  }
+  if (!nodes.length) throw new Error(t('err.emptyMindmap'));
+  colorBranches(nodes, edges);
+  treeLayout(nodes, edges);
+  return { kind: 'mindmap', text: src, dir: 'LR', nodes, edges, extra: [], nextId: nodes.length + 1, edgeNext: edges.length + 1 };
+}
+
+// every main branch gets its own color (like Mermaid's mindmap)
+function colorBranches(nodes, edges) {
+  const kids = new Map(nodes.map((n) => [n.id, []]));
+  edges.forEach((e) => kids.get(e.from).push(e.to));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const paint = (id, c) => { byId.get(id).color = c; kids.get(id).forEach((k) => paint(k, c)); };
+  const roots = nodes.filter((n) => !edges.some((e) => e.to === n.id));
+  for (const r of roots) kids.get(r.id).forEach((k, i) => paint(k, 1 + (i % (COLORS.length - 1))));
+}
+
+// left-to-right tree: depth -> column, leaves stacked, parents centered on their children
+function treeLayout(nodes, edges) {
+  const kids = new Map(nodes.map((n) => [n.id, []]));
+  edges.forEach((e) => kids.get(e.from).push(e.to));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const depth = new Map(), colW = [];
+  const roots = nodes.filter((n) => !edges.some((e) => e.to === n.id));
+  const walkDepth = (id, d) => {
+    depth.set(id, d);
+    colW[d] = Math.max(colW[d] || 0, nodeSize(byId.get(id)).w);
+    kids.get(id).forEach((k) => walkDepth(k, d + 1));
+  };
+  roots.forEach((r) => walkDepth(r.id, 0));
+  const colX = [];
+  colW.forEach((w, d) => { colX[d] = d ? colX[d - 1] + colW[d - 1] / 2 + 70 + w / 2 : 60 + w / 2; });
+  let nextY = 60;
+  const place = (id) => {
+    const n = byId.get(id), ks = kids.get(id);
+    n.x = snap(colX[depth.get(id)]);
+    if (!ks.length) { n.y = snap(nextY); nextY += nodeSize(n).h + 26; return; }
+    ks.forEach(place);
+    n.y = snap((byId.get(ks[0]).y + byId.get(ks[ks.length - 1]).y) / 2);
+  };
+  roots.forEach((r) => { place(r.id); nextY += 30; });
+}
+
+function newMindmap() {
+  const text = `mindmap\n  root((${t('mm.ex.topic')}))\n    ${t('mm.ex.idea')} 1\n      ${t('mm.ex.detail')}\n    ${t('mm.ex.idea')} 2`;   // the cursor ends on the last idea: Enter continues at its level
+  const st = parseMindmap(text);
+  const tb = makeTab(st, untitledName('mindmap'));
+  tb.userText = text; tb.lastGen = text;
+  const i = cur ? tabs.indexOf(cur) + 1 : tabs.length;
+  tabs.splice(i, 0, tb);
+  activateTab(tb);
+  codeArea.focus();
+  codeArea.setSelectionRange(text.length, text.length);
+}
+
+// mindmap -> flowchart in a new tab (the mindmap stays as it is)
+function convertMindmap() {
+  if (!isMindmap(state)) return;
+  const nodes = state.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, text: n.text, shape: SHAPES[n.shape] ? n.shape : 'rect', color: n.color }));
+  const edges = state.edges.map((e, i) => ({ id: 'e' + (i + 1), from: e.from, to: e.to, type: 'arrow', label: '' }));
+  const st = { dir: 'LR', nodes, edges, extra: [], edgeNext: edges.length + 1,
+    nextId: 1 + Math.max(0, ...nodes.map((n) => +(n.id.match(/^n(\d+)$/) || [0, 0])[1])) };
+  newTab(st, `${cur.name} – flowchart`);
+  toast(t('toast.converted'));
+}
+$('btnNewMindmap').addEventListener('click', newMindmap);
+$('btnConvert').addEventListener('click', convertMindmap);
+
 
 // ---------------------------------------------------------------- language switch
 const langSel = $('lang');

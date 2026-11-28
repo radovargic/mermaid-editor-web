@@ -100,6 +100,12 @@ main {
 .edge { cursor: pointer; }
 .edge .hit { stroke: transparent; stroke-width: 20; fill: none; }
 .edge text { font-size: 13px; fill: #111; pointer-events: none; }
+/* mindmap tabs: the canvas only shows the tree, editing happens in the code panel */
+.mmBar { display: none; }
+#left.mindmap .mmBar { display: flex; justify-content: space-between; background: #f0fdf4; }
+#left.mindmap .fcBar, #left.mindmap .hint { display: none; }
+#left.mindmap #canvas { pointer-events: none; }
+.mmInfo { color: var(--muted); font-size: 13px; }
 .marquee { fill: rgba(37, 99, 235, .08); stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 
 #toast {
