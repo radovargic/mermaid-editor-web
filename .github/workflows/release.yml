@@ -1,0 +1,39 @@
+# Pri tagu v* (napr. v1.0.1) zostaví DMG na macOS a vytvorí vydanie v Releases.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existujúci tag, pre ktorý zostaviť DMG (napr. v1.0.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  dmg:
+    runs-on: macos-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Zostaviť DMG
+        run: VERSION="${TAG#v}" ./packaging/build_dmg.command
+
+      - name: Vytvoriť vydanie
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DMG="dist/MermaidEditorWeb-${TAG#v}.dmg"
+          NOTES="Inštalácia: otvor DMG a pretiahni Mermaid Editor Web do Applications. Pri prvom spustení: Systémové nastavenia → Súkromie a bezpečnosť → Napriek tomu otvoriť (podrobnosti v README)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$DMG" --clobber
+          else
+            gh release create "$TAG" "$DMG" --title "$TAG" --notes "$NOTES"
+          fi

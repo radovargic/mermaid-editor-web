@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mermaid Editor</title>
+<meta name="description" content="Vizuálny editor Mermaid diagramov – nakresli diagram, skopíruj kód.">
+<meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-title" content="Mermaid Editor">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/mermaid.min.js"></script>
+</head>
+<body>
+<header>
+  <h1>Mermaid Editor</h1>
+  <div class="group">
+    <button id="btnNew" title="Nový prázdny diagram">Nový</button>
+    <button id="btnOpen" title="Otvoriť .mmd alebo .json (⌘O); súbor môžeš aj pretiahnuť do okna">Otvoriť…</button>
+    <button id="btnPaste" title="Načítať mermaid kód zo schránky (alebo stlač ⌘V na ploche)">Vložiť kód</button>
+    <input id="saveName" placeholder="názov súboru" size="16" title="Názov súboru pri ukladaní">
+    <button id="btnSave" title="Uložiť (⌘S)">Uložiť</button>
+    <button id="btnSaveAs" title="Uložiť ako nový súbor (⇧⌘S)">Uložiť ako…</button>
+    <input id="fileInput" type="file" accept=".mmd,.mermaid,.md,.txt,.json" hidden>
+  </div>
+</header>
+
+<main>
+  <section id="left">
+    <div class="toolbar">
+      <label>Smer
+        <select id="dir">
+          <option value="TB">TB ↓</option>
+          <option value="LR">LR →</option>
+          <option value="BT">BT ↑</option>
+          <option value="RL">RL ←</option>
+        </select>
+      </label>
+      <button id="btnAddNode">+ Uzol</button>
+      <span class="sep"></span>
+      <label>Text <input id="propText" disabled placeholder="vyber uzol / spojenie" size="22"></label>
+      <label>Tvar <select id="propShape"></select></label>
+      <label>Farba <select id="propColor"></select></label>
+      <label>Spojenie <select id="propEdge"></select></label>
+      <button id="btnDelete" disabled title="Delete / Backspace">Zmazať</button>
+      <span class="sep"></span>
+      <button id="btnUndo" title="Späť (⌘Z)">↶</button>
+      <button id="btnRedo" title="Znova (⇧⌘Z)">↷</button>
+    </div>
+    <div id="canvasWrap">
+      <svg id="canvas" width="3000" height="2000" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="1" fill="#cfd4dc"/>
+          </pattern>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+          </marker>
+          <marker id="arrowSel" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#e8590c"/>
+          </marker>
+        </defs>
+        <rect id="bg" width="100%" height="100%" fill="url(#grid)"/>
+        <g id="layer"></g>
+      </svg>
+    </div>
+    <div class="hint">
+      <b>Dvojklik</b> na plochu = nový uzol ·
+      <b>ťahaj z bodky</b> (alebo Shift + ťahaj uzol) = spojenie, pustenie do prázdna vytvorí nový uzol ·
+      <b>dvojklik</b> na uzol/spojenie = úprava textu (<code>&lt;br&gt;</code> = nový riadok) ·
+      <b>Del</b> = zmazať · <b>⌘Z</b> = späť · <b>⌘S</b> = uložiť · <b>⌘V</b> = vložiť mermaid kód
+    </div>
+  </section>
+
+  <section id="right">
+    <div class="panelHead">
+      <span>Mermaid kód</span>
+      <div>
+        <button id="btnCopy" class="primary">Kopírovať</button>
+        <button id="btnCopyQuarto" title="Obalí kód do bloku ```{mermaid} … ```">Kopírovať pre Quarto</button>
+      </div>
+    </div>
+    <textarea id="code" readonly spellcheck="false" wrap="off"></textarea>
+    <div class="panelHead">
+      <span>Náhľad</span>
+      <div><button id="btnSvg" title="Stiahnuť vykreslený diagram ako SVG">Stiahnuť SVG</button></div>
+    </div>
+    <div id="preview"></div>
+  </section>
+</main>
+
+<dialog id="pasteDialog">
+  <form method="dialog">
+    <h2>Vložiť mermaid kód</h2>
+    <p>Vlož kód diagramu (⌘V). Môže byť aj celý blok <code>```{mermaid} … ```</code> alebo text, ktorý taký blok obsahuje.</p>
+    <textarea id="pasteText" spellcheck="false" wrap="off" placeholder="flowchart TB&#10;    A[Začiatok] --> B{Otázka?}&#10;    B -->|áno| C[Koniec]"></textarea>
+    <div class="dialogButtons">
+      <button value="cancel" formnovalidate>Zrušiť</button>
+      <button id="pasteOk" value="ok" class="primary">Načítať</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="dropHint">Pusť súbor .mmd / .json na otvorenie</div>
+<div id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

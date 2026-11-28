@@ -1,0 +1,102 @@
+:root {
+  --bg: #f5f6f8;
+  --panel: #ffffff;
+  --border: #d9dde3;
+  --text: #1f2328;
+  --muted: #6b7280;
+  --accent: #2563eb;
+  --sel: #e8590c;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+}
+header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+}
+h1 { font-size: 17px; margin: 0; font-weight: 600; }
+.group, .toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.toolbar {
+  padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--border);
+}
+.toolbar label { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+.sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+button, select, input {
+  font: inherit; color: var(--text);
+  border: 1px solid var(--border); border-radius: 6px; background: #fff;
+  padding: 4px 9px;
+}
+button { cursor: pointer; }
+button:hover:not(:disabled) { background: #eef2ff; border-color: #a5b4fc; }
+button:disabled, input:disabled, select:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.primary:hover { background: #1d4ed8; }
+
+main {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+}
+#left { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
+#canvasWrap { flex: 1; overflow: auto; background: #fbfbfc; }
+#canvas { display: block; user-select: none; -webkit-user-select: none; }
+.hint { padding: 5px 10px; font-size: 12px; color: var(--muted); background: var(--panel); border-top: 1px solid var(--border); }
+.hint code { font-size: 11px; }
+
+#right { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+.panelHead {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 10px; border-bottom: 1px solid var(--border); font-weight: 600;
+}
+.panelHead div { display: flex; gap: 6px; }
+#code {
+  flex: 0 0 42%; resize: vertical; border: 0; border-bottom: 1px solid var(--border); border-radius: 0;
+  padding: 10px 12px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: #f8fafc; outline: none;
+}
+#preview { flex: 1; overflow: auto; padding: 12px; display: flex; justify-content: center; align-items: flex-start; }
+#preview svg { max-width: 100%; height: auto; }
+#preview .err { color: #b91c1c; font-size: 13px; white-space: pre-wrap; }
+
+/* plátno */
+.node { cursor: move; }
+.node text { pointer-events: none; font-size: 14px; fill: #111; }
+.node .handle { fill: var(--accent); stroke: #fff; stroke-width: 2; opacity: 0; cursor: crosshair; transition: opacity .1s; }
+.node:hover .handle, .node.selected .handle { opacity: 1; }
+.edge { cursor: pointer; }
+.edge .hit { stroke: transparent; stroke-width: 20; fill: none; }
+.edge text { font-size: 13px; fill: #111; pointer-events: none; }
+
+#toast {
+  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
+  background: #111827; color: #fff; padding: 8px 16px; border-radius: 8px;
+  opacity: 0; pointer-events: none; transition: all .2s;
+}
+#toast.show { opacity: .95; transform: translateX(-50%) translateY(0); }
+
+/* webová verzia: pretiahnutie súboru */
+#dropHint {
+  position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+  background: rgba(37, 99, 235, .12); border: 3px dashed var(--accent);
+  font-size: 20px; font-weight: 600; color: var(--accent); pointer-events: none; z-index: 10;
+}
+body.dragging #dropHint { display: flex; }
+
+/* okno „Vložiť kód“ */
+#pasteDialog {
+  border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px;
+  width: min(720px, calc(100vw - 32px)); box-shadow: 0 20px 50px rgba(0, 0, 0, .25);
+}
+#pasteDialog::backdrop { background: rgba(17, 24, 39, .35); }
+#pasteDialog h2 { margin: 0 0 6px; font-size: 16px; }
+#pasteDialog p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+#pasteText {
+  width: 100%; height: 45vh; resize: vertical; padding: 10px 12px;
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: #f8fafc;
+}
+.dialogButtons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }

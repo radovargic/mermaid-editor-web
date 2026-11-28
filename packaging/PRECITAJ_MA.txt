@@ -1,0 +1,33 @@
+Mermaid Editor Web – inštalácia na macOS
+=========================================
+
+1. Pretiahni „Mermaid Editor Web“ do priečinka „Applications“ (Programy).
+2. Otvor ju z Programov, Launchpadu alebo cez Spotlight.
+
+Pri prvom spustení macOS zobrazí upozornenie, že aplikáciu nevie overiť
+(nie je podpísaná plateným certifikátom Apple Developer).
+Postup:
+
+  a. Klikni na „Hotovo“ (nie „Presunúť do koša“).
+  b. Otvor Systémové nastavenia → Súkromie a bezpečnosť.
+  c. Úplne dole pri „Mermaid Editor Web bola zablokovaná…“ klikni „Napriek tomu otvoriť“
+     a potvrď heslom alebo Touch ID.
+
+Stačí to raz, ďalej sa už otvára normálne.
+
+Alternatíva cez Terminál (po skopírovaní do Programov):
+
+  xattr -dr com.apple.quarantine "/Applications/Mermaid Editor Web.app"
+
+Ako to funguje
+--------------
+Aplikácia je offline webový editor Mermaid diagramov (HTML + JS, mermaid.js je pribalený).
+Otvorí sa v samostatnom okne Google Chrome alebo Microsoft Edge;
+ak ani jeden nie je nainštalovaný, otvorí sa v predvolenom prehliadači (napr. Safari).
+Diagramy sa nikam neodosielajú.
+
+Ukladanie: v Chrome/Edge sa otvorí okno „Uložiť ako“ (súbor .mmd),
+v Safari sa súbor stiahne do priečinka Stiahnuté.
+Súbor .mmd sa dá priamo použiť v Quarte:  %%| file: diagram.mmd
+
+Odinštalovanie: presuň „Mermaid Editor Web“ z Programov do koša.
