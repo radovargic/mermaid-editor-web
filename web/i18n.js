@@ -40,6 +40,10 @@ const STRINGS = {
       '<b>Del</b> = delete · <b>⌘Z</b> = undo · <b>⌘S</b> = save',
 
     'panel.code': 'Mermaid code',
+    'code.title': 'Editable: changes appear on the canvas and in the preview',
+    'code.synced': 'Editable – text and canvas are in sync',
+    'code.error': 'Not applied to the canvas: {0}',
+    'code.warnUnsupported': 'subgraph / direction are not supported by the canvas and were ignored',
     'btn.copy': 'Copy',
     'btn.copyQuarto': 'Copy for Quarto',
     'btn.copyQuarto.title': 'Wraps the code in a ```{mermaid} … ``` block',
@@ -146,6 +150,10 @@ const STRINGS = {
       '<b>Del</b> = zmazať · <b>⌘Z</b> = späť · <b>⌘S</b> = uložiť',
 
     'panel.code': 'Mermaid kód',
+    'code.title': 'Dá sa upravovať: zmeny sa prejavia na plátne aj v náhľade',
+    'code.synced': 'Dá sa upravovať – text a plátno sú zosúladené',
+    'code.error': 'Neprenesené na plátno: {0}',
+    'code.warnUnsupported': 'subgraph / direction plátno nepodporuje, boli vynechané',
     'btn.copy': 'Kopírovať',
     'btn.copyQuarto': 'Kopírovať pre Quarto',
     'btn.copyQuarto.title': 'Obalí kód do bloku ```{mermaid} … ```',

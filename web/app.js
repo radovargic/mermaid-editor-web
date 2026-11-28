@@ -267,7 +267,7 @@ function render() {
 // ---------------------------------------------------------------- Mermaid code
 const escMermaid = (s) => String(s).replace(/"/g, '#quot;');
 
-function generateCode(nodes = state.nodes, edges = state.edges, dir = state.dir) {
+function generateCode(nodes = state.nodes, edges = state.edges, dir = state.dir, extra = state.extra || []) {
   const vertical = dir === 'TB' || dir === 'BT';
   const order = [...nodes].sort((a, b) => vertical
     ? (snapRow(a.y) - snapRow(b.y)) || (a.x - b.x)
@@ -289,14 +289,19 @@ function generateCode(nodes = state.nodes, edges = state.edges, dir = state.dir)
     const c = COLORS[n.color];
     if (c && c.fill) lines.push(`    style ${n.id} fill:${c.fill},stroke:${c.stroke}`);
   }
+  // lines the editor does not model itself (classDef, class, click, linkStyle, …) are kept as they are
+  for (const l of extra) lines.push('    ' + l);
   return lines.join('\n');
 }
+const codeOf = (st) => generateCode(st.nodes, st.edges, st.dir, st.extra || []);
 // nodes in roughly the same row/column (±30 px) count as one rank
 const snapRow = (v) => Math.round(v / 60);
 
 // ---------------------------------------------------------------- preview
-let previewTimer = null, previewSeq = 0;
+let previewTimer = null, previewSeq = 0, previewCode = null;
 function schedulePreview(code) {
+  if (code === previewCode) return;
+  previewCode = code;
   clearTimeout(previewTimer);
   previewTimer = setTimeout(() => renderPreview(code), 300);
 }
@@ -319,12 +324,16 @@ async function renderPreview(code) {
 // ---------------------------------------------------------------- update everything
 function update({ save = true } = {}) {
   render();
-  const code = generateCode();
+  const gen = generateCode();
+  // Text typed in the code panel is kept (with its formatting and comments) as long as the
+  // diagram has not been changed graphically since; any graphical change regenerates the code.
+  if (cur.userText != null && gen !== cur.lastGen) { cur.userText = null; cur.textError = false; }
+  const code = cur.userText != null ? cur.userText : gen;
   const ta = $('code');
-  if (ta.value !== code) {
-    ta.value = code;
-    schedulePreview(code);
-  }
+  if (ta.value !== code && document.activeElement !== ta) ta.value = code;
+  schedulePreview(code);
+  if (cur.userText != null && cur.textError) setCodeStatus('error', cur.textErrorMsg || '');
+  else setCodeStatus(cur.userText != null && cur.textWarn ? 'warn' : 'ok');
   syncProps();
   $('btnUndo').disabled = !cur.undo.length;
   $('btnRedo').disabled = !cur.redo.length;
@@ -334,23 +343,32 @@ function update({ save = true } = {}) {
 
 function setState(next) { state = next; cur.state = next; }
 
+const snapshot = () => JSON.stringify({ st: state, txt: cur.userText });
+function restoreSnapshot(json) {
+  const snap = JSON.parse(json);
+  const st = snap.st || snap;
+  setState(st);
+  cur.userText = snap.st ? snap.txt : null;
+  cur.lastGen = cur.userText != null ? generateCode() : null;
+  cur.textError = false;
+}
 function pushUndo() {
-  cur.undo.push(JSON.stringify(state));
+  cur.undo.push(snapshot());
   if (cur.undo.length > 200) cur.undo.shift();
   cur.redo.length = 0;
   cur.dirty = true;
 }
 function undo() {
   if (!cur.undo.length) return;
-  cur.redo.push(JSON.stringify(state));
-  setState(JSON.parse(cur.undo.pop()));
+  cur.redo.push(snapshot());
+  restoreSnapshot(cur.undo.pop());
   cur.dirty = true;
   validateSel(); update();
 }
 function redo() {
   if (!cur.redo.length) return;
-  cur.undo.push(JSON.stringify(state));
-  setState(JSON.parse(cur.redo.pop()));
+  cur.undo.push(snapshot());
+  restoreSnapshot(cur.redo.pop());
   cur.dirty = true;
   validateSel(); update();
 }
@@ -647,7 +665,7 @@ function copySelection(cut = false) {
   const nodes = selNodes().map((n) => ({ ...n }));
   const ids = new Set(nodes.map((n) => n.id));
   const edges = state.edges.filter((e) => ids.has(e.from) && ids.has(e.to)).map((e) => ({ ...e }));
-  const text = generateCode(nodes, edges) + '\n' + CLIP_TAG + ' ' + JSON.stringify({ nodes, edges }) + '\n';
+  const text = generateCode(nodes, edges, state.dir, []) + '\n' + CLIP_TAG + ' ' + JSON.stringify({ nodes, edges }) + '\n';
   copyText(text, t(cut ? 'toast.cutN' : 'toast.copiedN', nodes.length, edges.length));
   if (cut) deleteSelection();
 }
@@ -746,9 +764,20 @@ function extractMermaid(text) {
   return h ? text.slice(h.index) : text;
 }
 
-function parseMermaid(src) {
+// the Mermaid part of a text as the user wrote it: comments and front matter before the
+// header are kept; from a longer Markdown/Quarto text only the diagram is taken
+function mermaidSource(text) {
+  if (/```/.test(text)) return extractMermaid(text);
+  const h = text.match(/^[ \t]*(flowchart|graph)\b/im);
+  if (!h) return text;
+  const before = text.slice(0, h.index).split('\n').map((l) => l.trim());
+  const onlyPreamble = before.every((l) => !l || l.startsWith('%%') || l.startsWith('---') || /^[\w-]+:/.test(l));
+  return onlyPreamble ? text : text.slice(h.index);
+}
+
+function parseMermaid(src, { useLayoutTag = true } = {}) {
   const tagLine = src.split('\n').find((l) => l.trim().startsWith(LAYOUT_TAG));
-  if (tagLine) return JSON.parse(tagLine.trim().slice(LAYOUT_TAG.length));
+  if (tagLine && useLayoutTag) return JSON.parse(tagLine.trim().slice(LAYOUT_TAG.length));
 
   src = extractMermaid(src);
   const first = src.split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('%%') && !l.startsWith('---'));
@@ -757,7 +786,8 @@ function parseMermaid(src) {
   }
 
   let dir = 'TB', found = false;
-  const nodes = new Map(), edges = [];
+  const nodes = new Map(), edges = [], extra = [];
+  let unsupported = false;
   const touch = (r) => {
     if (!nodes.has(r.id)) nodes.set(r.id, { id: r.id, text: r.text ?? r.id, shape: r.shape || 'rect', color: 0 });
     else if (r.text !== null) Object.assign(nodes.get(r.id), { text: r.text, shape: r.shape });
@@ -768,12 +798,14 @@ function parseMermaid(src) {
     if (!line || line.startsWith('%%') || line.startsWith('```') || line.startsWith('---')) continue;
     const h = line.match(/^(flowchart|graph)\b\s*(TB|TD|BT|LR|RL)?/i);
     if (h) { found = true; dir = (h[2] || 'TB').toUpperCase().replace('TD', 'TB'); continue; }
-    if (/^(subgraph|end|classDef|class|click|linkStyle|direction)\b/.test(line)) continue;
+    if (/^(subgraph|end|direction)\b/.test(line)) { unsupported = true; continue; }
+    if (/^(classDef|class|click|linkStyle)\b/.test(line)) { extra.push(line); continue; }
     const st = line.match(/^style\s+(\S+)\s+(.*)$/);
     if (st) {
       const fill = (st[2].match(/fill:\s*(#[0-9a-f]{3,8})/i) || [])[1];
       const ci = COLORS.findIndex((c) => c.fill && fill && c.fill.toLowerCase() === fill.toLowerCase());
       if (ci > 0 && nodes.has(st[1])) nodes.get(st[1]).color = ci;
+      else extra.push(line);
       continue;
     }
     // chain: group (link group)*, group = node (& node)*
@@ -807,7 +839,49 @@ function parseMermaid(src) {
     }
   }
   if (!found && !nodes.size) throw new Error(t('err.noFlowchart'));
-  return autoLayout(dir, [...nodes.values()], edges);
+  const res = autoLayout(dir, [...nodes.values()], edges);
+  res.extra = extra;
+  res.unsupported = unsupported;
+  return res;
+}
+
+// Keeps the canvas positions of nodes that already exist (same id) and places new nodes
+// next to a node they are linked to, so editing the text does not rearrange the diagram.
+function mergeLayout(next, prev) {
+  const old = new Map((prev ? prev.nodes : []).map((n) => [n.id, n]));
+  const kept = next.nodes.filter((n) => old.has(n.id));
+  if (!kept.length) return next;   // completely new diagram: keep the automatic layout
+  const placed = new Map();
+  for (const n of kept) { n.x = old.get(n.id).x; n.y = old.get(n.id).y; placed.set(n.id, n); }
+  const vertical = next.dir === 'TB' || next.dir === 'BT';
+  const sign = next.dir === 'BT' || next.dir === 'RL' ? -1 : 1;
+  const busy = (x, y) => [...placed.values()].some((m) => Math.abs(m.x - x) < 130 && Math.abs(m.y - y) < 60);
+  let pending = next.nodes.filter((n) => !placed.has(n.id));
+  while (pending.length) {
+    let progress = false;
+    for (const n of pending) {
+      const e = next.edges.find((x) => (x.to === n.id && placed.has(x.from)) || (x.from === n.id && placed.has(x.to)));
+      if (!e) continue;
+      const nb = placed.get(e.to === n.id ? e.from : e.to);
+      const d = (e.to === n.id ? 1 : -1) * sign;
+      let x = nb.x + (vertical ? 0 : 220 * d), y = nb.y + (vertical ? 110 * d : 0);
+      for (let k = 0; k < 30 && busy(x, y); k++) { if (vertical) x += 160; else y += 80; }
+      n.x = snap(Math.max(40, x)); n.y = snap(Math.max(40, y));
+      placed.set(n.id, n); progress = true;
+    }
+    pending = pending.filter((n) => !placed.has(n.id));
+    if (!progress) {
+      // not linked to anything placed yet: put it below / right of the diagram
+      const n = pending.shift();
+      const maxY = Math.max(...[...placed.values()].map((m) => m.y)), maxX = Math.max(...[...placed.values()].map((m) => m.x));
+      let x = vertical ? Math.min(...[...placed.values()].map((m) => m.x)) : maxX + 220, y = vertical ? maxY + 110 : Math.min(...[...placed.values()].map((m) => m.y));
+      for (let k = 0; k < 30 && busy(x, y); k++) { if (vertical) x += 160; else y += 80; }
+      n.x = snap(x); n.y = snap(y);
+      placed.set(n.id, n);
+    }
+  }
+  next.nextId = Math.max(next.nextId || 1, prev.nextId || 1);
+  return next;
 }
 
 // simple layered layout (back edges are ignored when ranking)
@@ -866,12 +940,14 @@ function untitledName() {
   return `${UNTITLED} ${i}`;
 }
 function makeTab(st, name, handle = null, dirty = false) {
-  return { id: 't' + tabSeq++, name: name || untitledName(), state: st, undo: [], redo: [], fileHandle: handle, dirty, sel: emptySel(), scroll: null };
+  return { id: 't' + tabSeq++, name: name || untitledName(), state: st, undo: [], redo: [], fileHandle: handle, dirty, sel: emptySel(), scroll: null,
+    userText: null, lastGen: null, textError: false, textWarn: false };
 }
 // a tab that can be reused when opening a file (empty, untouched, not tied to a file)
 const isBlank = (tb) => !tb.state.nodes.length && !tb.dirty && !tb.fileHandle && !tb.undo.length;
 
 function activateTab(tb) {
+  flushText();
   const wrap = $('canvasWrap');
   if (cur) { cur.sel = sel; cur.scroll = { x: wrap.scrollLeft, y: wrap.scrollTop }; }
   cur = tb;
@@ -925,7 +1001,7 @@ function persist() {
   try {
     localStorage.setItem(TABS_KEY, JSON.stringify({
       active: tabs.indexOf(cur),
-      tabs: tabs.map((tb) => ({ name: tb.name, dirty: tb.dirty, state: tb.state })),
+      tabs: tabs.map((tb) => ({ name: tb.name, dirty: tb.dirty, state: tb.state, text: tb.userText })),
     }));
   } catch (_) { /* ignore (storage full or unavailable) */ }
 }
@@ -940,7 +1016,9 @@ function restoreTabs() {
         s.state.dir ||= 'TB';
         s.state.nextId ||= s.state.nodes.length + 1;
         s.state.edgeNext ||= s.state.edges.length + 1;
-        tabs.push(makeTab(s.state, s.name, null, !!s.dirty));
+        const tb = makeTab(s.state, s.name, null, !!s.dirty);
+        if (typeof s.text === 'string') { tb.userText = s.text; tb.lastGen = codeOf(s.state); }
+        tabs.push(tb);
       }
       if (tabs.length) { activateTab(tabs[Math.max(0, Math.min(saved.active || 0, tabs.length - 1))]); return; }
     }
@@ -957,9 +1035,11 @@ function restoreTabs() {
 // ---------------------------------------------------------------- files (save / open)
 const canPick = 'showSaveFilePicker' in window;   // Chrome/Edge: write directly to the opened file
 
-function fileContent(st = state) {
-  const layout = { dir: st.dir, nextId: st.nextId, edgeNext: st.edgeNext, nodes: st.nodes, edges: st.edges };
-  return generateCode(st.nodes, st.edges, st.dir) + '\n\n' + LAYOUT_TAG + ' ' + JSON.stringify(layout) + '\n';
+function fileContent(tb = cur) {
+  const st = tb.state;
+  const layout = { dir: st.dir, nextId: st.nextId, edgeNext: st.edgeNext, nodes: st.nodes, edges: st.edges, extra: st.extra || [] };
+  const code = tb.userText != null && !tb.textError ? tb.userText.replace(/\s+$/, '') : codeOf(st);
+  return code + '\n\n' + LAYOUT_TAG + ' ' + JSON.stringify(layout) + '\n';
 }
 function baseName() {
   return ($('saveName').value.trim() || 'diagram').replace(/\.(mmd|mermaid|json|md|txt)$/i, '').replace(/[\\/:*?"<>|]+/g, '_');
@@ -982,6 +1062,7 @@ function download(name, text, type) {
 }
 
 async function save(asNew = false) {
+  await flushText();
   const tb = cur;
   try {
     if (canPick) {
@@ -993,11 +1074,11 @@ async function save(asNew = false) {
         if (tb === cur) setName(stripExt(tb.fileHandle.name)); else tb.name = stripExt(tb.fileHandle.name);
       }
       const w = await tb.fileHandle.createWritable();
-      await w.write(fileContent(tb.state));
+      await w.write(fileContent(tb));
       await w.close();
       toast(t('toast.saved', tb.fileHandle.name));
     } else {
-      download(baseName() + '.mmd', fileContent(tb.state), 'text/plain;charset=utf-8');
+      download(baseName() + '.mmd', fileContent(tb), 'text/plain;charset=utf-8');
       toast(t('toast.downloaded', baseName() + '.mmd'));
     }
     tb.dirty = false;
@@ -1009,24 +1090,45 @@ async function save(asNew = false) {
 
 // Opens a diagram in a new tab (or in the current one, if it is empty and untouched).
 function loadText(text, name, handle = null, msg = null) {
-  let next;
+  let next, src = null;
   const trimmed = text.trim();
   if (trimmed.startsWith('{')) next = JSON.parse(trimmed);   // .json from the local (Python) version
-  else next = parseMermaid(text);
+  else {
+    // the Mermaid text decides the content; a layout saved by this editor only the positions
+    const tagLine = text.split('\n').find((l) => l.trim().startsWith(LAYOUT_TAG));
+    const body = text.split('\n').filter((l) => !l.trim().startsWith(LAYOUT_TAG)).join('\n');
+    next = parseMermaid(body, { useLayoutTag: false });
+    if (tagLine) {
+      try { next = mergeLayout(next, JSON.parse(tagLine.trim().slice(LAYOUT_TAG.length))); } catch (_) { /* keep automatic layout */ }
+    }
+    src = mermaidSource(body).replace(/\s+$/, '');
+  }
   if (!validState(next)) throw new Error(t('err.unknownFormat'));
+  next.extra ||= [];
   next.dir ||= 'TB';
   next.nextId ||= next.nodes.length + 1;
   next.edgeNext ||= next.edges.length + 1;
   const title = stripExt(name || '') || null;
+  const unsupported = !!next.unsupported;
+  delete next.unsupported;
+  const useText = (tb) => {
+    tb.userText = src; tb.lastGen = src != null ? codeOf(next) : null;
+    tb.textError = false; tb.textWarn = unsupported;
+  };
   if (cur && isBlank(cur)) {
     setState(next);
     sel = emptySel();
     cur.fileHandle = handle;
     cur.dirty = false;
+    useText(cur);
     setName(title);
     update();
   } else {
-    newTab(next, title, handle);
+    const tb = makeTab(next, title, handle);
+    useText(tb);
+    const i = cur ? tabs.indexOf(cur) + 1 : tabs.length;
+    tabs.splice(i, 0, tb);
+    activateTab(tb);
   }
   toast(msg || t('toast.opened', name));
 }
@@ -1140,6 +1242,82 @@ window.addEventListener('keydown', (ev) => {
   const k = ev.key.toLowerCase();
   if (k === 's') { ev.preventDefault(); save(ev.shiftKey); }
   else if (k === 'o') { ev.preventDefault(); openFile(); }
+});
+
+// ---------------------------------------------------------------- editing the code as text
+// Typing in the code panel updates the canvas and the preview (after a short pause);
+// switching back to the canvas and editing there regenerates the code.
+const codeArea = $('code');
+let textTimer = null, textSeq = 0, textUndoOpen = false;
+
+function setCodeStatus(kind, msg = '') {
+  const el = $('codeStatus');
+  el.className = 'codeStatus ' + kind;
+  el.textContent = kind === 'error' ? t('code.error', msg.replace(/\s+/g, ' ')) : kind === 'warn' ? t('code.warnUnsupported') : t('code.synced');
+  el.title = kind === 'error' ? msg : '';
+}
+
+// Applies the text of the code panel to the diagram of tab tb. Only text that Mermaid itself
+// accepts is applied; otherwise the canvas keeps the last valid state and the error is shown.
+async function syncFromText(tb = cur, text = codeArea.value) {
+  const seq = ++textSeq;
+  let err = null, parsed = null;
+  if (window.mermaid) {
+    try { await mermaid.parse(text); } catch (e) { err = e; }
+  }
+  if (!err) {
+    try { parsed = parseMermaid(text, { useLayoutTag: false }); } catch (e) { err = e; }
+  }
+  if (seq !== textSeq) return;   // newer text is already being processed
+  if (err) {
+    tb.userText = text;
+    tb.lastGen = codeOf(tb.state);
+    tb.textError = true;
+    tb.textErrorMsg = String(err.message || err);
+    if (tb === cur) setCodeStatus('error', tb.textErrorMsg);
+    persist();
+    return;
+  }
+  // one undo step per editing session in the code panel
+  if (!(textUndoOpen && tb === cur)) {
+    tb.undo.push(JSON.stringify({ st: tb.state, txt: tb.userText }));
+    if (tb.undo.length > 200) tb.undo.shift();
+    tb.redo.length = 0;
+    textUndoOpen = tb === cur;
+  }
+  tb.dirty = true;
+  tb.textWarn = !!parsed.unsupported;
+  delete parsed.unsupported;
+  parsed.edgeNext = parsed.edges.length + 1;
+  const next = mergeLayout(parsed, tb.state);
+  tb.state = next;
+  tb.userText = text;
+  tb.lastGen = codeOf(next);
+  tb.textError = false;
+  if (tb === cur) { state = next; validateSel(); update(); } else persist();
+}
+// applies pending typing right away (before saving, switching tabs, leaving the code panel)
+function flushText() {
+  if (!textTimer) return Promise.resolve();
+  clearTimeout(textTimer);
+  textTimer = null;
+  return syncFromText(cur, codeArea.value);
+}
+
+codeArea.addEventListener('focus', () => { textUndoOpen = false; });
+codeArea.addEventListener('input', () => {
+  schedulePreview(codeArea.value);
+  clearTimeout(textTimer);
+  textTimer = setTimeout(() => { textTimer = null; syncFromText(cur, codeArea.value); }, 400);
+});
+codeArea.addEventListener('blur', () => { flushText(); });
+codeArea.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Tab' && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {   // Tab inserts 4 spaces
+    ev.preventDefault();
+    document.execCommand('insertText', false, '    ');
+  } else if (ev.key === 'Escape') {
+    codeArea.blur();
+  }
 });
 
 // ---------------------------------------------------------------- language switch
