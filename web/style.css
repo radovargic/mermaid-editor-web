@@ -38,6 +38,28 @@ button:disabled, input:disabled, select:disabled { opacity: .45; cursor: default
 button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 button.primary:hover { background: #1d4ed8; }
 
+/* tabs */
+#tabs {
+  display: flex; align-items: flex-end; gap: 4px;
+  padding: 6px 10px 0; background: var(--bg); border-bottom: 1px solid var(--border);
+}
+#tabList { display: flex; gap: 4px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tab {
+  display: flex; align-items: center; gap: 6px; flex: 0 0 auto; max-width: 220px;
+  padding: 5px 6px 5px 12px; border: 1px solid var(--border); border-bottom: 0;
+  border-radius: 8px 8px 0 0; background: #eceef2; color: var(--muted); cursor: pointer;
+}
+.tab:hover { background: #f3f4f7; }
+.tab.active { background: var(--panel); color: var(--text); font-weight: 500; box-shadow: inset 0 2px 0 var(--accent); }
+.tabName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabDirty { font-size: 9px; color: var(--accent); }
+.tab .tabClose {
+  border: 0; background: transparent; padding: 0 5px; line-height: 18px; border-radius: 4px;
+  color: var(--muted); font-size: 15px;
+}
+.tab .tabClose:hover { background: #dfe3ea; color: var(--text); }
+#btnNewTab { margin-bottom: 4px; padding: 2px 10px; font-size: 16px; line-height: 20px; }
+
 main {
   flex: 1; min-height: 0;
   display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
@@ -71,6 +93,7 @@ main {
 .edge { cursor: pointer; }
 .edge .hit { stroke: transparent; stroke-width: 20; fill: none; }
 .edge text { font-size: 13px; fill: #111; pointer-events: none; }
+.marquee { fill: rgba(37, 99, 235, .08); stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 
 #toast {
   position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);

@@ -7,7 +7,7 @@ const LANG_KEY = 'mermaidWebEditor.lang';
 const STRINGS = {
   en: {
     'btn.new': 'New',
-    'btn.new.title': 'New empty diagram',
+    'btn.new.title': 'New empty diagram in a new tab',
     'btn.open': 'Open…',
     'btn.open.title': 'Open a .mmd or .json file (⌘O); you can also drop a file onto the window',
     'btn.paste': 'Paste code',
@@ -35,7 +35,9 @@ const STRINGS = {
     'hint': '<b>Double-click</b> the canvas = new node · ' +
       '<b>drag from the dot</b> (or Shift + drag a node) = link; dropping on empty space creates a new node · ' +
       '<b>double-click</b> a node/link = edit text (<code>&lt;br&gt;</code> = line break) · ' +
-      '<b>Del</b> = delete · <b>⌘Z</b> = undo · <b>⌘S</b> = save · <b>⌘V</b> = paste Mermaid code',
+      '<b>drag on empty canvas</b> = select · <b>⌘/Ctrl + click</b> = add to selection · <b>⌘A</b> = select all · ' +
+      '<b>⌘C / ⌘X / ⌘V</b> = copy / cut / paste (also between tabs) · ' +
+      '<b>Del</b> = delete · <b>⌘Z</b> = undo · <b>⌘S</b> = save',
 
     'panel.code': 'Mermaid code',
     'btn.copy': 'Copy',
@@ -93,19 +95,25 @@ const STRINGS = {
     'toast.saveError': 'Error while saving: {0}',
     'toast.opened': 'Opened: {0}',
     'toast.clipboardEmpty': 'The clipboard is empty',
-    'toast.pasted': 'Diagram pasted from the clipboard (⌘Z restores the previous one)',
+    'toast.pasted': 'Diagram loaded from the clipboard',
+    'toast.copiedN': 'Copied: {0} nodes, {1} links',
+    'toast.cutN': 'Cut: {0} nodes, {1} links',
+    'toast.pastedN': 'Pasted: {0} nodes, {1} links',
+    'prop.multi': '{0} items selected',
+    'tab.new.title': 'New tab',
+    'tab.close.title': 'Close tab',
+    'confirm.closeTab': 'Close "{0}"? Unsaved changes will be lost.',
     'toast.loadFailed': 'Could not load: {0}',
     'toast.error': 'Error: {0}',
     'toast.previewNotReady': 'The preview has not been rendered yet',
     'err.unsupported': 'Only flowchart/graph diagrams are supported (not {0}).',
     'err.noFlowchart': 'No flowchart diagram found.',
     'err.unknownFormat': 'Unknown file format.',
-    'confirm.new': 'Start a new diagram? (the current one can be restored with ↶)',
   },
 
   sk: {
     'btn.new': 'Nový',
-    'btn.new.title': 'Nový prázdny diagram',
+    'btn.new.title': 'Nový prázdny diagram v novej záložke',
     'btn.open': 'Otvoriť…',
     'btn.open.title': 'Otvoriť .mmd alebo .json (⌘O); súbor môžeš aj pretiahnuť do okna',
     'btn.paste': 'Vložiť kód',
@@ -133,7 +141,9 @@ const STRINGS = {
     'hint': '<b>Dvojklik</b> na plochu = nový uzol · ' +
       '<b>ťahaj z bodky</b> (alebo Shift + ťahaj uzol) = spojenie, pustenie do prázdna vytvorí nový uzol · ' +
       '<b>dvojklik</b> na uzol/spojenie = úprava textu (<code>&lt;br&gt;</code> = nový riadok) · ' +
-      '<b>Del</b> = zmazať · <b>⌘Z</b> = späť · <b>⌘S</b> = uložiť · <b>⌘V</b> = vložiť mermaid kód',
+      '<b>ťahanie po prázdnej ploche</b> = označiť · <b>⌘/Ctrl + klik</b> = pridať k výberu · <b>⌘A</b> = označiť všetko · ' +
+      '<b>⌘C / ⌘X / ⌘V</b> = kopírovať / vystrihnúť / vložiť (aj medzi záložkami) · ' +
+      '<b>Del</b> = zmazať · <b>⌘Z</b> = späť · <b>⌘S</b> = uložiť',
 
     'panel.code': 'Mermaid kód',
     'btn.copy': 'Kopírovať',
@@ -191,14 +201,20 @@ const STRINGS = {
     'toast.saveError': 'Chyba pri ukladaní: {0}',
     'toast.opened': 'Otvorené: {0}',
     'toast.clipboardEmpty': 'Schránka je prázdna',
-    'toast.pasted': 'Diagram vložený zo schránky (⌘Z vráti pôvodný)',
+    'toast.pasted': 'Diagram načítaný zo schránky',
+    'toast.copiedN': 'Skopírované: uzly {0}, spojenia {1}',
+    'toast.cutN': 'Vystrihnuté: uzly {0}, spojenia {1}',
+    'toast.pastedN': 'Vložené: uzly {0}, spojenia {1}',
+    'prop.multi': 'vybraných položiek: {0}',
+    'tab.new.title': 'Nová záložka',
+    'tab.close.title': 'Zavrieť záložku',
+    'confirm.closeTab': 'Zavrieť „{0}“? Neuložené zmeny sa stratia.',
     'toast.loadFailed': 'Nepodarilo sa načítať: {0}',
     'toast.error': 'Chyba: {0}',
     'toast.previewNotReady': 'Náhľad ešte nie je vykreslený',
     'err.unsupported': 'Podporovaný je iba diagram typu flowchart/graph (nie {0}).',
     'err.noFlowchart': 'Nenašiel som flowchart diagram.',
     'err.unknownFormat': 'Neznámy formát súboru.',
-    'confirm.new': 'Začať nový diagram? (aktuálny sa dá vrátiť cez ↶)',
   },
 };
 

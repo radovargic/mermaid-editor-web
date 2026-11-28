@@ -1,6 +1,8 @@
 // Mermaid Editor (web version) – canvas logic, Mermaid code generation and import.
 // Runs entirely in the browser; nothing is sent to a server.
 // UI strings live in i18n.js (t(), LANG, applyI18n, setLang).
+// Several diagrams can be open at once in tabs; components can be selected with a
+// selection rectangle and copied between tabs with ⌘C / ⌘X / ⌘V.
 'use strict';
 
 // ---------------------------------------------------------------- definitions
@@ -35,14 +37,19 @@ const COLORS = [
   { key: 'gray',    fill: '#f3f4f6', stroke: '#4b5563' },
 ];
 const tr = t;   // alias for places where a local variable is named t
-const STORE_KEY = 'mermaidWebEditor.state.v1';
+const STORE_KEY = 'mermaidWebEditor.state.v1';   // single diagram (older versions) – read once for migration
+const TABS_KEY = 'mermaidWebEditor.tabs.v1';     // all open tabs
+const CLIP_TAG = '%% mermaid-editor-clip:';      // marks copied components on the clipboard
 const GRID = 10;
 
 // ---------------------------------------------------------------- state
-let state = exampleState();
-let sel = null;                 // {kind:'node'|'edge', id}
+// Each tab: { id, name, state, undo, redo, fileHandle, dirty, sel, scroll }
+const tabs = [];
+let cur = null;                 // active tab
+let state = null;               // diagram of the active tab (=== cur.state)
+let sel = emptySel();           // selection in the active tab
 let drag = null;                // mouse action in progress
-const undoStack = [], redoStack = [];
+let tabSeq = 1;
 const defaults = { shape: 'rect', color: 0, edge: 'arrow' };
 
 function exampleState() {
@@ -60,6 +67,29 @@ function exampleState() {
     ],
     edgeNext: 4,
   };
+}
+const blankState = (dir = 'TB') => ({ dir, nextId: 1, edgeNext: 1, nodes: [], edges: [] });
+
+// ---------------------------------------------------------------- selection
+function emptySel() { return { nodes: new Set(), edges: new Set() }; }
+const selCount = () => sel.nodes.size + sel.edges.size;
+const isSel = (kind, id) => (kind === 'node' ? sel.nodes : sel.edges).has(id);
+function selectOnly(kind, id) { sel = emptySel(); (kind === 'node' ? sel.nodes : sel.edges).add(id); }
+function toggleSel(kind, id) {
+  const set = kind === 'node' ? sel.nodes : sel.edges;
+  set.has(id) ? set.delete(id) : set.add(id);
+}
+// the single selected item, or null when nothing / more than one item is selected
+function single() {
+  if (selCount() !== 1) return null;
+  return sel.nodes.size ? { kind: 'node', id: [...sel.nodes][0] } : { kind: 'edge', id: [...sel.edges][0] };
+}
+function validateSel() {
+  sel.nodes.forEach((id) => { if (!node(id)) sel.nodes.delete(id); });
+  sel.edges.forEach((id) => { if (!edge(id)) sel.edges.delete(id); });
+}
+function selectAll() {
+  sel = { nodes: new Set(state.nodes.map((n) => n.id)), edges: new Set(state.edges.map((e) => e.id)) };
 }
 
 // ---------------------------------------------------------------- helpers
@@ -182,11 +212,11 @@ function render() {
     const p2 = borderPoint(b, off ? cx : a.x, off ? cy : a.y);
     const d = off ? `M${p1.x},${p1.y} Q${cx},${cy} ${p2.x},${p2.y}` : `M${p1.x},${p1.y} L${p2.x},${p2.y}`;
     const st = EDGES[e.type] || EDGES.arrow;
-    const isSel = sel && sel.kind === 'edge' && sel.id === e.id;
-    const color = isSel ? 'var(--sel)' : '#333';
-    const mk = isSel ? 'url(#arrowSel)' : 'url(#arrow)';
+    const selected = isSel('edge', e.id);
+    const color = selected ? 'var(--sel)' : '#333';
+    const mk = selected ? 'url(#arrowSel)' : 'url(#arrow)';
     out += `<g class="edge" data-kind="edge" data-id="${e.id}">` +
-      `<path d="${d}" fill="none" stroke="${color}" stroke-width="${st.width}"` +
+      `<path d="${d}" fill="none" stroke="${color}" stroke-width="${selected ? st.width + 0.8 : st.width}"` +
       (st.dash ? ` stroke-dasharray="${st.dash}"` : '') +
       (st.end ? ` marker-end="${mk}"` : '') + (st.start ? ` marker-start="${mk}"` : '') + `/>` +
       `<path class="hit" d="${d}"/>`;
@@ -195,7 +225,7 @@ function render() {
       const ly = off ? 0.25 * p1.y + 0.5 * cy + 0.25 * p2.y : (p1.y + p2.y) / 2;
       const lines = splitLines(e.label);
       const lw = Math.max(...lines.map((l) => textWidth(l, 13))) + 10, lh = lines.length * 16 + 4;
-      out += `<rect x="${lx - lw / 2}" y="${ly - lh / 2}" width="${lw}" height="${lh}" rx="3" fill="#fff" stroke="${isSel ? 'var(--sel)' : '#ddd'}"/>`;
+      out += `<rect x="${lx - lw / 2}" y="${ly - lh / 2}" width="${lw}" height="${lh}" rx="3" fill="#fff" stroke="${selected ? 'var(--sel)' : '#ddd'}"/>`;
       lines.forEach((l, k) => {
         out += `<text x="${lx}" y="${ly - lh / 2 + 15 + k * 16}" text-anchor="middle">${escXml(l)}</text>`;
       });
@@ -213,11 +243,11 @@ function render() {
   for (const n of state.nodes) {
     const { w, h } = nodeSize(n);
     const c = COLORS[n.color] || COLORS[0];
-    const isSel = sel && sel.kind === 'node' && sel.id === n.id;
+    const selected = isSel('node', n.id);
     const isTarget = drag && drag.mode === 'connect' && drag.target === n.id;
-    const stroke = isSel || isTarget ? 'var(--sel)' : (c.stroke || DEFAULT_STROKE);
-    out += `<g class="node${isSel ? ' selected' : ''}" data-kind="node" data-id="${n.id}" transform="translate(${n.x},${n.y})">` +
-      shapeSvg(n, w, h, c.fill || DEFAULT_FILL, stroke, isSel || isTarget ? 2.5 : 1.3);
+    const stroke = selected || isTarget ? 'var(--sel)' : (c.stroke || DEFAULT_STROKE);
+    out += `<g class="node${selected ? ' selected' : ''}" data-kind="node" data-id="${n.id}" transform="translate(${n.x},${n.y})">` +
+      shapeSvg(n, w, h, c.fill || DEFAULT_FILL, stroke, selected || isTarget ? 2.5 : 1.3);
     const lines = splitLines(n.text);
     lines.forEach((l, k) => {
       const y = (k - (lines.length - 1) / 2) * 18 + 5;
@@ -225,26 +255,32 @@ function render() {
     });
     out += `<circle class="handle" data-handle="1" cx="${w / 2 + 2}" cy="0" r="6"/></g>`;
   }
+
+  // selection rectangle
+  if (drag && drag.mode === 'marquee') {
+    const r = marqueeRect(drag);
+    out += `<rect class="marquee" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"/>`;
+  }
   layer.innerHTML = out;
 }
 
 // ---------------------------------------------------------------- Mermaid code
 const escMermaid = (s) => String(s).replace(/"/g, '#quot;');
 
-function generateCode() {
-  const vertical = state.dir === 'TB' || state.dir === 'BT';
-  const order = [...state.nodes].sort((a, b) => vertical
+function generateCode(nodes = state.nodes, edges = state.edges, dir = state.dir) {
+  const vertical = dir === 'TB' || dir === 'BT';
+  const order = [...nodes].sort((a, b) => vertical
     ? (snapRow(a.y) - snapRow(b.y)) || (a.x - b.x)
     : (snapRow(a.x) - snapRow(b.x)) || (a.y - b.y));
   const idx = new Map(order.map((n, i) => [n.id, i]));
-  const lines = [`flowchart ${state.dir}`];
+  const lines = [`flowchart ${dir}`];
   for (const n of order) {
     const s = SHAPES[n.shape] || SHAPES.rect;
     lines.push(`    ${n.id}${s.open}"${escMermaid(n.text)}"${s.close}`);
   }
-  const edges = state.edges.filter((e) => idx.has(e.from) && idx.has(e.to))
+  const sorted = edges.filter((e) => idx.has(e.from) && idx.has(e.to))
     .sort((a, b) => (idx.get(a.from) - idx.get(b.from)) || (idx.get(a.to) - idx.get(b.to)));
-  for (const e of edges) {
+  for (const e of sorted) {
     const op = (EDGES[e.type] || EDGES.arrow).op;
     const lab = e.label ? `|"${escMermaid(e.label)}"|` : '';
     lines.push(`    ${e.from} ${op}${lab} ${e.to}`);
@@ -290,62 +326,70 @@ function update({ save = true } = {}) {
     schedulePreview(code);
   }
   syncProps();
-  $('btnUndo').disabled = !undoStack.length;
-  $('btnRedo').disabled = !redoStack.length;
-  if (save) {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (_) { /* ignore */ }
-  }
+  $('btnUndo').disabled = !cur.undo.length;
+  $('btnRedo').disabled = !cur.redo.length;
+  renderTabs();
+  if (save) persist();
 }
 
+function setState(next) { state = next; cur.state = next; }
+
 function pushUndo() {
-  undoStack.push(JSON.stringify(state));
-  if (undoStack.length > 200) undoStack.shift();
-  redoStack.length = 0;
+  cur.undo.push(JSON.stringify(state));
+  if (cur.undo.length > 200) cur.undo.shift();
+  cur.redo.length = 0;
+  cur.dirty = true;
 }
 function undo() {
-  if (!undoStack.length) return;
-  redoStack.push(JSON.stringify(state));
-  state = JSON.parse(undoStack.pop());
+  if (!cur.undo.length) return;
+  cur.redo.push(JSON.stringify(state));
+  setState(JSON.parse(cur.undo.pop()));
+  cur.dirty = true;
   validateSel(); update();
 }
 function redo() {
-  if (!redoStack.length) return;
-  undoStack.push(JSON.stringify(state));
-  state = JSON.parse(redoStack.pop());
+  if (!cur.redo.length) return;
+  cur.undo.push(JSON.stringify(state));
+  setState(JSON.parse(cur.redo.pop()));
+  cur.dirty = true;
   validateSel(); update();
-}
-function validateSel() {
-  if (sel && !(sel.kind === 'node' ? node(sel.id) : edge(sel.id))) sel = null;
 }
 
 // ---------------------------------------------------------------- operations
+function freshNodeId() {
+  let id;
+  do { id = 'n' + state.nextId++; } while (node(id));
+  return id;
+}
+function freshEdgeId() {
+  let id;
+  do { id = 'e' + state.edgeNext++; } while (edge(id));
+  return id;
+}
 function addNode(x, y, text = t('node.default')) {
   pushUndo();
-  const n = { id: 'n' + state.nextId++, x: snap(x), y: snap(y), text, shape: defaults.shape, color: defaults.color };
+  const n = { id: freshNodeId(), x: snap(x), y: snap(y), text, shape: defaults.shape, color: defaults.color };
   state.nodes.push(n);
-  sel = { kind: 'node', id: n.id };
+  selectOnly('node', n.id);
   return n;
 }
 function addEdge(from, to) {
-  const e = { id: 'e' + state.edgeNext++, from, to, type: defaults.edge, label: '' };
+  const e = { id: freshEdgeId(), from, to, type: defaults.edge, label: '' };
   state.edges.push(e);
   return e;
 }
 function deleteSelection() {
-  if (!sel) return;
+  if (!selCount()) return;
   pushUndo();
-  if (sel.kind === 'node') {
-    state.nodes = state.nodes.filter((n) => n.id !== sel.id);
-    state.edges = state.edges.filter((e) => e.from !== sel.id && e.to !== sel.id);
-  } else {
-    state.edges = state.edges.filter((e) => e.id !== sel.id);
-  }
-  sel = null;
+  state.nodes = state.nodes.filter((n) => !sel.nodes.has(n.id));
+  state.edges = state.edges.filter((e) => !sel.edges.has(e.id) && !sel.nodes.has(e.from) && !sel.nodes.has(e.to));
+  sel = emptySel();
   update();
 }
 function focusText() {
-  const t = $('propText');
-  setTimeout(() => { t.focus(); t.select(); }, 0);
+  const el = $('propText');
+  if (el.disabled) return;
+  setTimeout(() => { el.focus(); el.select(); }, 0);
 }
 
 // ---------------------------------------------------------------- properties panel
@@ -359,46 +403,57 @@ function fillSelects() {
 }
 fillSelects();
 
+const selNodes = () => state.nodes.filter((n) => sel.nodes.has(n.id));
+const selEdges = () => state.edges.filter((e) => sel.edges.has(e.id));
+
 function syncProps() {
-  const t = $('propText');
-  const n = sel && sel.kind === 'node' ? node(sel.id) : null;
-  const e = sel && sel.kind === 'edge' ? edge(sel.id) : null;
-  t.disabled = !sel;
+  const input = $('propText');
+  const one = single();
+  const n = one && one.kind === 'node' ? node(one.id) : null;
+  const e = one && one.kind === 'edge' ? edge(one.id) : null;
+  input.disabled = !one;
   const val = n ? n.text : e ? e.label : '';
-  if (document.activeElement !== t) t.value = val;
-  t.placeholder = e ? tr('prop.edgePlaceholder') : tr('prop.placeholder');
-  $('propShape').value = n ? n.shape : defaults.shape;
-  $('propColor').value = String(n ? n.color : defaults.color);
-  $('propEdge').value = e ? e.type : defaults.edge;
-  $('btnDelete').disabled = !sel;
+  if (document.activeElement !== input) input.value = val;
+  input.placeholder = e ? tr('prop.edgePlaceholder')
+    : selCount() > 1 ? tr('prop.multi', selCount()) : tr('prop.placeholder');
+  const firstNode = selNodes()[0], firstEdge = selEdges()[0];
+  $('propShape').value = firstNode ? firstNode.shape : defaults.shape;
+  $('propColor').value = String(firstNode ? firstNode.color : defaults.color);
+  $('propEdge').value = firstEdge ? firstEdge.type : defaults.edge;
+  $('btnDelete').disabled = !selCount();
   $('dir').value = state.dir;
 }
 
 let textUndoDone = false;
 $('propText').addEventListener('focus', () => { textUndoDone = false; });
 $('propText').addEventListener('input', (ev) => {
-  if (!sel) return;
+  const one = single();
+  if (!one) return;
   if (!textUndoDone) { pushUndo(); textUndoDone = true; }
-  if (sel.kind === 'node') node(sel.id).text = ev.target.value;
-  else edge(sel.id).label = ev.target.value;
+  if (one.kind === 'node') node(one.id).text = ev.target.value;
+  else edge(one.id).label = ev.target.value;
   update();
 });
 $('propText').addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' || ev.key === 'Escape') ev.target.blur();
 });
+// shape, color and link type apply to all selected nodes / links
 $('propShape').addEventListener('change', (ev) => {
   defaults.shape = ev.target.value;
-  if (sel && sel.kind === 'node') { pushUndo(); node(sel.id).shape = ev.target.value; }
+  const ns = selNodes();
+  if (ns.length) { pushUndo(); ns.forEach((n) => { n.shape = ev.target.value; }); }
   update();
 });
 $('propColor').addEventListener('change', (ev) => {
   defaults.color = Number(ev.target.value);
-  if (sel && sel.kind === 'node') { pushUndo(); node(sel.id).color = defaults.color; }
+  const ns = selNodes();
+  if (ns.length) { pushUndo(); ns.forEach((n) => { n.color = defaults.color; }); }
   update();
 });
 $('propEdge').addEventListener('change', (ev) => {
   defaults.edge = ev.target.value;
-  if (sel && sel.kind === 'edge') { pushUndo(); edge(sel.id).type = ev.target.value; }
+  const es = selEdges();
+  if (es.length) { pushUndo(); es.forEach((e) => { e.type = ev.target.value; }); }
   update();
 });
 $('dir').addEventListener('change', (ev) => { pushUndo(); state.dir = ev.target.value; update(); });
@@ -415,23 +470,54 @@ $('btnAddNode').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------- mouse on the canvas
+function marqueeRect(d) {
+  return { x: Math.min(d.x0, d.x), y: Math.min(d.y0, d.y), w: Math.abs(d.x - d.x0), h: Math.abs(d.y - d.y0) };
+}
+// nodes touched by the selection rectangle, plus links whose both ends are selected
+function applyMarquee(d) {
+  const r = marqueeRect(d);
+  sel = { nodes: new Set(d.base.nodes), edges: new Set(d.base.edges) };
+  for (const n of state.nodes) {
+    const { w, h } = nodeSize(n);
+    if (n.x + w / 2 >= r.x && n.x - w / 2 <= r.x + r.w && n.y + h / 2 >= r.y && n.y - h / 2 <= r.y + r.h) sel.nodes.add(n.id);
+  }
+  for (const e of state.edges) {
+    if (sel.nodes.has(e.from) && sel.nodes.has(e.to)) sel.edges.add(e.id);
+  }
+}
+
 svg.addEventListener('mousedown', (ev) => {
   if (ev.button !== 0) return;
+  document.activeElement?.blur?.();
   const p = svgPoint(ev);
   const g = ev.target.closest('[data-kind]');
+  const additive = ev.metaKey || ev.ctrlKey;
   if (!g) {
-    sel = null; update({ save: false });
+    // empty canvas: selection rectangle (⌘/Ctrl adds to the current selection)
+    const base = additive ? sel : emptySel();
+    drag = { mode: 'marquee', x0: p.x, y0: p.y, x: p.x, y: p.y, base: { nodes: [...base.nodes], edges: [...base.edges] } };
+    if (!additive) sel = emptySel();
+    update({ save: false });
+    ev.preventDefault();
     return;
   }
-  const id = g.dataset.id;
-  sel = { kind: g.dataset.kind, id };
-  if (g.dataset.kind === 'node') {
-    if (ev.target.dataset.handle || ev.shiftKey) {
-      drag = { mode: 'connect', from: id, x: p.x, y: p.y, target: null };
-    } else {
-      const n = node(id);
-      drag = { mode: 'move', id, dx: p.x - n.x, dy: p.y - n.y, moved: false };
-    }
+  const kind = g.dataset.kind, id = g.dataset.id;
+  if (additive) {
+    toggleSel(kind, id);
+    update({ save: false });
+    ev.preventDefault();
+    return;
+  }
+  if (kind === 'node' && (ev.target.dataset.handle || ev.shiftKey)) {
+    selectOnly('node', id);
+    drag = { mode: 'connect', from: id, x: p.x, y: p.y, target: null };
+  } else if (kind === 'node') {
+    if (!isSel('node', id)) selectOnly('node', id);
+    // move all selected nodes together
+    const orig = new Map(selNodes().map((n) => [n.id, { x: n.x, y: n.y }]));
+    drag = { mode: 'move', x0: p.x, y0: p.y, orig, moved: false };
+  } else {
+    selectOnly(kind, id);
   }
   update({ save: false });
   ev.preventDefault();
@@ -441,16 +527,26 @@ window.addEventListener('mousemove', (ev) => {
   if (!drag) return;
   const p = svgPoint(ev);
   if (drag.mode === 'move') {
-    const n = node(drag.id);
+    const dx = p.x - drag.x0, dy = p.y - drag.y0;
+    if (!drag.moved && Math.hypot(dx, dy) < 3) return;
     if (!drag.moved) { pushUndo(); drag.moved = true; }
-    n.x = snap(Math.max(20, p.x - drag.dx));
-    n.y = snap(Math.max(20, p.y - drag.dy));
+    for (const [id, o] of drag.orig) {
+      const n = node(id);
+      if (!n) continue;
+      n.x = snap(Math.max(20, o.x + dx));
+      n.y = snap(Math.max(20, o.y + dy));
+    }
     update({ save: false });
   } else if (drag.mode === 'connect') {
     drag.x = p.x; drag.y = p.y;
-    const t = nodeAt(p);
-    drag.target = t && t.id !== drag.from ? t.id : null;
+    const target = nodeAt(p);
+    drag.target = target && target.id !== drag.from ? target.id : null;
     render();
+  } else if (drag.mode === 'marquee') {
+    drag.x = p.x; drag.y = p.y;
+    applyMarquee(drag);
+    render();
+    syncProps();
   }
 });
 
@@ -458,15 +554,22 @@ window.addEventListener('mouseup', (ev) => {
   if (!drag) return;
   const d = drag;
   drag = null;
+  if (d.mode === 'marquee') {
+    const p = svgPoint(ev);
+    d.x = p.x; d.y = p.y;
+    if (Math.hypot(d.x - d.x0, d.y - d.y0) > 3) applyMarquee(d);
+    update({ save: false });
+    return;
+  }
   if (d.mode === 'connect') {
     const p = svgPoint(ev);
-    const t = nodeAt(p);
+    const target = nodeAt(p);
     const a = node(d.from);
-    if (t && t.id !== d.from) {
+    if (target && target.id !== d.from) {
       pushUndo();
-      const e = addEdge(d.from, t.id);
-      sel = { kind: 'edge', id: e.id };
-    } else if (!t && Math.hypot(p.x - a.x, p.y - a.y) > 40) {
+      const e = addEdge(d.from, target.id);
+      selectOnly('edge', e.id);
+    } else if (!target && Math.hypot(p.x - a.x, p.y - a.y) > 40) {
       // dropped on empty space -> new node linked to the source
       const n = addNode(p.x, p.y);
       addEdge(d.from, n.id);
@@ -475,6 +578,7 @@ window.addEventListener('mouseup', (ev) => {
       return;
     }
   }
+  if (d.mode === 'move' && !d.moved) { update({ save: false }); return; }
   update();
 });
 
@@ -485,26 +589,38 @@ svg.addEventListener('dblclick', (ev) => {
     addNode(p.x, p.y);
     update();
   } else {
-    sel = { kind: g.dataset.kind, id: g.dataset.id };
+    selectOnly(g.dataset.kind, g.dataset.id);
     update({ save: false });
   }
   focusText();
 });
 
 // ---------------------------------------------------------------- keyboard
+const isTyping = () => {
+  const el = document.activeElement;
+  return !!el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable);
+};
+
 window.addEventListener('keydown', (ev) => {
-  const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+  if ($('pasteDialog').open) return;
+  const typing = isTyping();
   const mod = ev.metaKey || ev.ctrlKey;
-  if (mod && ev.key.toLowerCase() === 'z' && !typing) {
+  const k = ev.key.toLowerCase();
+  if (mod && k === 'z' && !typing) {
     ev.preventDefault();
     ev.shiftKey ? redo() : undo();
-  } else if (mod && ev.key.toLowerCase() === 'y' && !typing) {
+  } else if (mod && k === 'y' && !typing) {
     ev.preventDefault(); redo();
-  } else if ((ev.key === 'Delete' || ev.key === 'Backspace') && !typing && sel) {
+  } else if (mod && k === 'a' && !typing) {
+    ev.preventDefault(); selectAll(); update({ save: false });
+  } else if (mod && (k === 'c' || k === 'x') && !typing && sel.nodes.size) {
+    ev.preventDefault();
+    copySelection(k === 'x');
+  } else if ((ev.key === 'Delete' || ev.key === 'Backspace') && !typing && selCount()) {
     ev.preventDefault(); deleteSelection();
   } else if (ev.key === 'Escape' && !typing) {
-    sel = null; update({ save: false });
-  } else if (ev.key === 'Enter' && !typing && sel) {
+    sel = emptySel(); update({ save: false });
+  } else if (ev.key === 'Enter' && !typing && single()) {
     ev.preventDefault(); focusText();
   }
 });
@@ -518,11 +634,53 @@ async function copyText(text, msg) {
     ta.value = text; document.body.appendChild(ta); ta.select();
     document.execCommand('copy'); ta.remove();
   }
-  toast(msg);
+  if (msg) toast(msg);
 }
 $('btnCopy').addEventListener('click', () => copyText($('code').value, t('toast.copied')));
 $('btnCopyQuarto').addEventListener('click', () =>
   copyText('```{mermaid}\n' + $('code').value + '\n```', t('toast.quartoCopied')));
+
+// Copied components go to the system clipboard as plain Mermaid code (usable anywhere)
+// followed by a comment line with the exact data, so they can be pasted into another tab
+// (or another editor window) with the same shapes, colors and positions.
+function copySelection(cut = false) {
+  const nodes = selNodes().map((n) => ({ ...n }));
+  const ids = new Set(nodes.map((n) => n.id));
+  const edges = state.edges.filter((e) => ids.has(e.from) && ids.has(e.to)).map((e) => ({ ...e }));
+  const text = generateCode(nodes, edges) + '\n' + CLIP_TAG + ' ' + JSON.stringify({ nodes, edges }) + '\n';
+  copyText(text, t(cut ? 'toast.cutN' : 'toast.copiedN', nodes.length, edges.length));
+  if (cut) deleteSelection();
+}
+
+function pasteComponents(data) {
+  if (!data || !Array.isArray(data.nodes) || !data.nodes.length) return;
+  // shift the pasted copy while it would land exactly on existing nodes
+  let off = 0;
+  const taken = (dx) => data.nodes.some((n) => state.nodes.some((m) => Math.abs(m.x - (n.x + dx)) < 5 && Math.abs(m.y - (n.y + dx)) < 5));
+  while (off < 600 && taken(off)) off += 30;
+  pushUndo();
+  const idMap = new Map();
+  sel = emptySel();
+  for (const n of data.nodes) {
+    const copy = { ...n, id: freshNodeId(), x: snap(Math.max(20, n.x + off)), y: snap(Math.max(20, n.y + off)) };
+    if (!SHAPES[copy.shape]) copy.shape = 'rect';
+    if (!COLORS[copy.color]) copy.color = 0;
+    idMap.set(n.id, copy.id);
+    state.nodes.push(copy);
+    sel.nodes.add(copy.id);
+  }
+  let edgeCount = 0;
+  for (const e of data.edges || []) {
+    if (!idMap.has(e.from) || !idMap.has(e.to)) continue;
+    const copy = { ...e, id: freshEdgeId(), from: idMap.get(e.from), to: idMap.get(e.to) };
+    if (!EDGES[copy.type]) copy.type = 'arrow';
+    state.edges.push(copy);
+    sel.edges.add(copy.id);
+    edgeCount++;
+  }
+  update();
+  toast(t('toast.pastedN', data.nodes.length, edgeCount));
+}
 
 // ---------------------------------------------------------------- Mermaid code import
 // A file saved by this editor carries the layout in a comment (Mermaid ignores it).
@@ -697,20 +855,124 @@ function autoLayout(dir, nodes, edges) {
   return res;
 }
 
-// ---------------------------------------------------------------- files (save / open)
-let fileHandle = null;   // Chrome/Edge: write directly to the opened file
-const canPick = 'showSaveFilePicker' in window;
+// ---------------------------------------------------------------- tabs
+const UNTITLED = 'diagram';
 
-function fileContent() {
-  const layout = { dir: state.dir, nextId: state.nextId, edgeNext: state.edgeNext, nodes: state.nodes, edges: state.edges };
-  return generateCode() + '\n\n' + LAYOUT_TAG + ' ' + JSON.stringify(layout) + '\n';
+function untitledName() {
+  const names = new Set(tabs.map((tb) => tb.name));
+  if (!names.has(UNTITLED)) return UNTITLED;
+  let i = 2;
+  while (names.has(`${UNTITLED} ${i}`)) i++;
+  return `${UNTITLED} ${i}`;
+}
+function makeTab(st, name, handle = null, dirty = false) {
+  return { id: 't' + tabSeq++, name: name || untitledName(), state: st, undo: [], redo: [], fileHandle: handle, dirty, sel: emptySel(), scroll: null };
+}
+// a tab that can be reused when opening a file (empty, untouched, not tied to a file)
+const isBlank = (tb) => !tb.state.nodes.length && !tb.dirty && !tb.fileHandle && !tb.undo.length;
+
+function activateTab(tb) {
+  const wrap = $('canvasWrap');
+  if (cur) { cur.sel = sel; cur.scroll = { x: wrap.scrollLeft, y: wrap.scrollTop }; }
+  cur = tb;
+  state = tb.state;
+  sel = tb.sel || emptySel();
+  validateSel();
+  drag = null;
+  $('saveName').value = tb.name;
+  update();
+  if (tb.scroll) { wrap.scrollLeft = tb.scroll.x; wrap.scrollTop = tb.scroll.y; }
+}
+function newTab(st = blankState(state ? state.dir : 'TB'), name = null, handle = null) {
+  const tb = makeTab(st, name, handle);
+  const i = cur ? tabs.indexOf(cur) + 1 : tabs.length;
+  tabs.splice(i, 0, tb);
+  activateTab(tb);
+  return tb;
+}
+function closeTab(tb) {
+  if (tb.dirty && tb.state.nodes.length && !confirm(t('confirm.closeTab', tb.name))) return;
+  const i = tabs.indexOf(tb);
+  tabs.splice(i, 1);
+  if (!tabs.length) { cur = null; newTab(blankState()); return; }
+  if (tb === cur) { cur = null; activateTab(tabs[Math.min(i, tabs.length - 1)]); }
+  else update();
+}
+
+function renderTabs() {
+  $('tabList').innerHTML = tabs.map((tb) =>
+    `<div class="tab${tb === cur ? ' active' : ''}" data-tab="${tb.id}" title="${escXml(tb.name)}">` +
+    `<span class="tabName">${escXml(tb.name)}</span>` +
+    (tb.dirty ? '<span class="tabDirty">●</span>' : '') +
+    `<button class="tabClose" data-close="${tb.id}" title="${escXml(t('tab.close.title'))}">×</button></div>`).join('');
+}
+$('tabList').addEventListener('mousedown', (ev) => {
+  const el = ev.target.closest('[data-tab]');
+  if (!el) return;
+  const tb = tabs.find((x) => x.id === el.dataset.tab);
+  if (ev.button === 1) { ev.preventDefault(); closeTab(tb); return; }   // middle click closes
+  if (ev.button !== 0 || ev.target.closest('[data-close]')) return;
+  if (tb !== cur) activateTab(tb);
+});
+$('tabList').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-close]');
+  if (btn) closeTab(tabs.find((x) => x.id === btn.dataset.close));
+});
+$('btnNewTab').addEventListener('click', () => newTab());
+
+// all tabs are remembered by the browser (undo history is not)
+function persist() {
+  try {
+    localStorage.setItem(TABS_KEY, JSON.stringify({
+      active: tabs.indexOf(cur),
+      tabs: tabs.map((tb) => ({ name: tb.name, dirty: tb.dirty, state: tb.state })),
+    }));
+  } catch (_) { /* ignore (storage full or unavailable) */ }
+}
+const validState = (s) => s && Array.isArray(s.nodes) && Array.isArray(s.edges);
+
+function restoreTabs() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(TABS_KEY) || 'null');
+    if (saved && Array.isArray(saved.tabs)) {
+      for (const s of saved.tabs) {
+        if (!validState(s.state)) continue;
+        s.state.dir ||= 'TB';
+        s.state.nextId ||= s.state.nodes.length + 1;
+        s.state.edgeNext ||= s.state.edges.length + 1;
+        tabs.push(makeTab(s.state, s.name, null, !!s.dirty));
+      }
+      if (tabs.length) { activateTab(tabs[Math.max(0, Math.min(saved.active || 0, tabs.length - 1))]); return; }
+    }
+  } catch (_) { /* ignore */ }
+  // first start: take over the diagram remembered by older versions, otherwise show the example
+  let st = null;
+  try {
+    const v1 = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (validState(v1)) st = v1;
+  } catch (_) { /* ignore */ }
+  newTab(st || exampleState());
+}
+
+// ---------------------------------------------------------------- files (save / open)
+const canPick = 'showSaveFilePicker' in window;   // Chrome/Edge: write directly to the opened file
+
+function fileContent(st = state) {
+  const layout = { dir: st.dir, nextId: st.nextId, edgeNext: st.edgeNext, nodes: st.nodes, edges: st.edges };
+  return generateCode(st.nodes, st.edges, st.dir) + '\n\n' + LAYOUT_TAG + ' ' + JSON.stringify(layout) + '\n';
 }
 function baseName() {
   return ($('saveName').value.trim() || 'diagram').replace(/\.(mmd|mermaid|json|md|txt)$/i, '').replace(/[\\/:*?"<>|]+/g, '_');
 }
-function setName(fileName) {
-  $('saveName').value = fileName.replace(/\.(mmd|mermaid|json|md|txt)$/i, '');
+const stripExt = (fileName) => fileName.replace(/\.(mmd|mermaid|json|md|txt)$/i, '');
+function setName(name) {
+  cur.name = name || untitledName();
+  $('saveName').value = cur.name;
 }
+$('saveName').addEventListener('input', (ev) => {
+  cur.name = ev.target.value.trim() || UNTITLED;
+  renderTabs(); persist();
+});
 function download(name, text, type) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type }));
@@ -720,55 +982,70 @@ function download(name, text, type) {
 }
 
 async function save(asNew = false) {
+  const tb = cur;
   try {
     if (canPick) {
-      if (!fileHandle || asNew) {
-        fileHandle = await window.showSaveFilePicker({
+      if (!tb.fileHandle || asNew) {
+        tb.fileHandle = await window.showSaveFilePicker({
           suggestedName: baseName() + '.mmd',
           types: [{ description: 'Mermaid diagram', accept: { 'text/plain': ['.mmd'] } }],
         });
-        setName(fileHandle.name);
+        if (tb === cur) setName(stripExt(tb.fileHandle.name)); else tb.name = stripExt(tb.fileHandle.name);
       }
-      const w = await fileHandle.createWritable();
-      await w.write(fileContent());
+      const w = await tb.fileHandle.createWritable();
+      await w.write(fileContent(tb.state));
       await w.close();
-      toast(t('toast.saved', fileHandle.name));
+      toast(t('toast.saved', tb.fileHandle.name));
     } else {
-      download(baseName() + '.mmd', fileContent(), 'text/plain;charset=utf-8');
+      download(baseName() + '.mmd', fileContent(tb.state), 'text/plain;charset=utf-8');
       toast(t('toast.downloaded', baseName() + '.mmd'));
     }
+    tb.dirty = false;
+    update();
   } catch (err) {
     if (err.name !== 'AbortError') toast(t('toast.saveError', err.message));
   }
 }
 
+// Opens a diagram in a new tab (or in the current one, if it is empty and untouched).
 function loadText(text, name, handle = null, msg = null) {
   let next;
   const trimmed = text.trim();
   if (trimmed.startsWith('{')) next = JSON.parse(trimmed);   // .json from the local (Python) version
   else next = parseMermaid(text);
-  if (!next || !Array.isArray(next.nodes) || !Array.isArray(next.edges)) throw new Error(t('err.unknownFormat'));
+  if (!validState(next)) throw new Error(t('err.unknownFormat'));
   next.dir ||= 'TB';
   next.nextId ||= next.nodes.length + 1;
   next.edgeNext ||= next.edges.length + 1;
-  pushUndo();
-  state = next; sel = null;
-  fileHandle = handle;
-  setName(name);
-  update();
+  const title = stripExt(name || '') || null;
+  if (cur && isBlank(cur)) {
+    setState(next);
+    sel = emptySel();
+    cur.fileHandle = handle;
+    cur.dirty = false;
+    setName(title);
+    update();
+  } else {
+    newTab(next, title, handle);
+  }
   toast(msg || t('toast.opened', name));
 }
 
-// ---------------------------------------------------------------- paste code from the clipboard
+// ---------------------------------------------------------------- paste from the clipboard
 function importFromText(text) {
   if (!text || !text.trim()) { toast(t('toast.clipboardEmpty')); return false; }
   try {
-    loadText(text, $('saveName').value || 'diagram', null, t('toast.pasted'));
+    loadText(text, null, null, t('toast.pasted'));
     return true;
   } catch (err) {
     toast(t('toast.loadFailed', err.message));
     return false;
   }
+}
+function clipData(text) {
+  const line = text.split('\n').find((l) => l.trim().startsWith(CLIP_TAG));
+  if (!line) return null;
+  try { return JSON.parse(line.trim().slice(CLIP_TAG.length)); } catch (_) { return null; }
 }
 
 $('btnPaste').addEventListener('click', async () => {
@@ -790,13 +1067,15 @@ $('pasteText').addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); $('pasteOk').click(); }
 });
 
-// ⌘V outside text fields = load a diagram from the clipboard
+// ⌘V outside text fields: copied components are inserted into the current diagram,
+// any other Mermaid code is opened as a diagram (in a new tab)
 document.addEventListener('paste', (ev) => {
-  const el = document.activeElement;
-  if (el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable)) return;
-  if ($('pasteDialog').open) return;
+  if (isTyping() || $('pasteDialog').open) return;
   ev.preventDefault();
-  importFromText(ev.clipboardData.getData('text/plain'));
+  const text = ev.clipboardData.getData('text/plain');
+  const data = clipData(text);
+  if (data) pasteComponents(data);
+  else importFromText(text);
 });
 
 async function openFile() {
@@ -809,7 +1088,7 @@ async function openFile() {
       // do not overwrite .json from the Python version – saving goes to a new .mmd
       loadText(await f.text(), f.name, /\.json$/i.test(f.name) ? null : h);
     } catch (err) {
-      if (err.name !== 'AbortError') toast('Chyba: ' + err.message);
+      if (err.name !== 'AbortError') toast(t('toast.error', err.message));
     }
   } else {
     $('fileInput').click();
@@ -819,10 +1098,10 @@ $('fileInput').addEventListener('change', async (ev) => {
   const f = ev.target.files[0];
   ev.target.value = '';
   if (!f) return;
-  try { loadText(await f.text(), f.name); } catch (err) { toast('Chyba: ' + err.message); }
+  try { loadText(await f.text(), f.name); } catch (err) { toast(t('toast.error', err.message)); }
 });
 
-// dropping a file onto the window
+// dropping files onto the window (each opens in its own tab)
 let dragDepth = 0;
 window.addEventListener('dragenter', (ev) => {
   if (ev.dataTransfer?.types.includes('Files')) { dragDepth++; document.body.classList.add('dragging'); ev.preventDefault(); }
@@ -834,26 +1113,22 @@ window.addEventListener('dragover', (ev) => ev.preventDefault());
 window.addEventListener('drop', async (ev) => {
   ev.preventDefault();
   dragDepth = 0; document.body.classList.remove('dragging');
-  const item = [...(ev.dataTransfer?.items || [])].find((i) => i.kind === 'file');
-  if (!item) return;
-  try {
-    const h = item.getAsFileSystemHandle ? await item.getAsFileSystemHandle() : null;
-    const f = item.getAsFile();
-    loadText(await f.text(), f.name, h && h.kind === 'file' && !/\.json$/i.test(f.name) ? h : null);
-  } catch (err) { toast('Chyba: ' + err.message); }
+  const items = [...(ev.dataTransfer?.items || [])].filter((i) => i.kind === 'file');
+  const entries = await Promise.all(items.map(async (item) => ({
+    file: item.getAsFile(),
+    handle: item.getAsFileSystemHandle ? await item.getAsFileSystemHandle().catch(() => null) : null,
+  })));
+  for (const { file, handle } of entries) {
+    try {
+      loadText(await file.text(), file.name, handle && handle.kind === 'file' && !/\.json$/i.test(file.name) ? handle : null);
+    } catch (err) { toast(t('toast.error', err.message)); }
+  }
 });
 
 $('btnSave').addEventListener('click', () => save(false));
 $('btnSaveAs').addEventListener('click', () => save(true));
 $('btnOpen').addEventListener('click', openFile);
-$('btnNew').addEventListener('click', () => {
-  if (state.nodes.length && !confirm(t('confirm.new'))) return;
-  pushUndo();
-  state = { dir: state.dir, nextId: 1, edgeNext: 1, nodes: [], edges: [] };
-  sel = null; fileHandle = null;
-  $('saveName').value = '';
-  update();
-});
+$('btnNew').addEventListener('click', () => newTab());
 $('btnSvg').addEventListener('click', () => {
   const s = document.querySelector('#preview svg');
   if (!s) { toast(t('toast.previewNotReady')); return; }
@@ -881,11 +1156,7 @@ window.addEventListener('langchange', () => {
 // ---------------------------------------------------------------- start
 applyI18n();
 if (window.mermaid) mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' });
-try {
-  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-  if (saved && Array.isArray(saved.nodes)) state = saved;
-} catch (_) { /* ignore */ }
-update({ save: false });
+restoreTabs();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
