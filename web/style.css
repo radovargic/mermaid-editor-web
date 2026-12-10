@@ -62,10 +62,26 @@ button.primary:hover { background: #1d4ed8; }
 
 main {
   flex: 1; min-height: 0;
-  display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+  display: grid; grid-template-columns: minmax(0, 3fr) 6px minmax(320px, 2fr);
 }
-#left { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); }
+#left { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#canvasArea { flex: 1; min-height: 0; position: relative; display: flex; }
 #canvasWrap { flex: 1; overflow: auto; background: #fbfbfc; position: relative; }
+/* zoom controls float over the bottom-right corner of the canvas */
+.zoomBox {
+  position: absolute; right: 22px; bottom: 22px; z-index: 6; display: flex; gap: 2px;
+  padding: 3px; background: rgba(255, 255, 255, .92); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+}
+.zoomBox button, .panelHead .zoomPct, #pzoomIn, #pzoomOut { padding: 2px 8px; font-weight: 400; }
+.zoomPct { min-width: 58px; font-variant-numeric: tabular-nums; }
+/* movable dividers */
+.splitter { background: var(--border); position: relative; z-index: 4; transition: background .1s; }
+.splitter.v { cursor: col-resize; }
+.splitter.h { flex: 0 0 6px; cursor: row-resize; }
+.splitter:hover, .splitter.active { background: #a5b4fc; }
+body.resizingV, body.resizingV * { cursor: col-resize !important; user-select: none; }
+body.resizingH, body.resizingH * { cursor: row-resize !important; user-select: none; }
 .inplace {
   position: absolute; z-index: 5; margin: 0; resize: none; overflow: hidden;
   font: 14px/18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-align: center;
@@ -84,7 +100,7 @@ main {
 }
 .panelHead div { display: flex; gap: 6px; }
 #code {
-  flex: 0 0 42%; resize: vertical; border: 0; border-bottom: 1px solid var(--border); border-radius: 0;
+  flex: 0 0 42%; resize: none; border: 0; border-radius: 0; min-height: 60px;
   padding: 10px 12px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
   background: #f8fafc; outline: none;
 }
@@ -95,8 +111,8 @@ main {
 }
 .codeStatus.error { color: #b91c1c; background: #fef2f2; }
 .codeStatus.warn { color: #b45309; background: #fffbeb; }
-#preview { flex: 1; overflow: auto; padding: 12px; display: flex; justify-content: center; align-items: flex-start; }
-#preview svg { max-width: 100%; height: auto; }
+#preview { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
+#preview svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
 #preview .err { color: #b91c1c; font-size: 13px; white-space: pre-wrap; }
 
 /* canvas */
@@ -107,6 +123,12 @@ main {
 .edge { cursor: pointer; }
 .edge .hit { stroke: transparent; stroke-width: 20; fill: none; }
 .edge text { font-size: 13px; fill: #111; pointer-events: none; }
+/* subgraphs: the frame is clicked on its title band or its border, the inside belongs to the canvas */
+.sgroup .gbox { pointer-events: none; }
+.sgroup .ghit { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; cursor: move; }
+.sgroup .ghead { fill: transparent; pointer-events: all; cursor: move; }
+.sgroup text { pointer-events: none; font-size: 14px; font-weight: 600; fill: #333; }
+.sgroup text.gdir { font-size: 11px; font-weight: 400; fill: #8a8a3a; }
 /* mindmap tabs: the canvas only shows the tree, editing happens in the code panel */
 .mmBar { display: none; }
 #left.mindmap .mmBar { display: flex; justify-content: space-between; background: #f0fdf4; }

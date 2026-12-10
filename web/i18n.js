@@ -33,6 +33,24 @@ const STRINGS = {
 
     'tb.dir': 'Direction',
     'tb.addNode': '+ Node',
+    'zoom.in.title': 'Zoom in (⌘+, or ⌘ + wheel / pinch)',
+    'zoom.out.title': 'Zoom out (⌘−)',
+    'zoom.reset.title': 'Back to 100 % (⌘0)',
+    'zoom.fit': 'Fit',
+    'zoom.fit.title': 'Show the whole diagram',
+    'pzoom.in.title': 'Zoom the preview in (or ⌘ + wheel / pinch over the preview)',
+    'pzoom.out.title': 'Zoom the preview out',
+    'pzoom.reset.title': 'Switch between “fit to width” and 100 %',
+    'pzoom.fit': 'Fit',
+    'split.title': 'Drag to resize; double-click = default',
+    'tb.group': 'Subgraph',
+    'tb.group.title': 'Put the selected nodes into a new subgraph (⌘G); with nothing selected, adds an empty one',
+    'tb.ungroup': 'Ungroup',
+    'tb.ungroup.title': 'Remove the selected subgraph frame and keep its content (⇧⌘G)',
+    'tb.layout': 'Auto-layout',
+    'tb.layout.title': 'Arrange the diagram the way Mermaid lays it out (as in the preview)',
+    'group.default': 'Subgraph',
+    'toast.layoutFailed': 'Auto-layout is not available (the Mermaid code has an error or mermaid.js did not load)',
     'tb.text': 'Text',
     'tb.shape': 'Shape',
     'tb.color': 'Color',
@@ -40,13 +58,15 @@ const STRINGS = {
     'tb.delete': 'Delete',
     'tb.undo.title': 'Undo (⌘Z)',
     'tb.redo.title': 'Redo (⇧⌘Z)',
-    'prop.placeholder': 'select a node / link',
+    'prop.placeholder': 'select a node / link / subgraph',
     'prop.edgePlaceholder': 'link label (optional)',
 
     'hint': '<b>Double-click</b> the canvas = new node · ' +
       '<b>drag from the dot</b> (or Shift + drag a node) = link; dropping on empty space creates a new node · ' +
       '<b>double-click</b> a node/link = edit text (<code>&lt;br&gt;</code> = line break) · ' +
       '<b>drag on empty canvas</b> = select · <b>⌘/Ctrl + click</b> = add to selection · <b>⌘A</b> = select all · ' +
+      '<b>⌘G</b> = subgraph from the selection; drag a node into / out of a frame = add / remove; drag the frame title = move it · ' +
+      '<b>⌘ + wheel</b> or pinch = zoom (⌘+ / ⌘− / ⌘0) · ' +
       '<b>⌘C / ⌘X / ⌘V</b> = copy / cut / paste (also between tabs) · ' +
       '<b>Del</b> = delete · <b>⌘Z</b> = undo · <b>⌘S</b> = save',
 
@@ -54,7 +74,7 @@ const STRINGS = {
     'code.title': 'Editable: changes appear on the canvas and in the preview',
     'code.synced': 'Editable – text and canvas are in sync',
     'code.error': 'Not applied to the canvas: {0}',
-    'code.warnUnsupported': 'subgraph / direction are not supported by the canvas and were ignored',
+    'code.warnUnsupported': 'some lines are not supported by the canvas and were ignored',
     'btn.copy': 'Copy',
     'btn.copyQuarto': 'Copy for Quarto',
     'btn.copyQuarto.title': 'Wraps the code in a ```{mermaid} … ``` block',
@@ -85,6 +105,7 @@ const STRINGS = {
     'edge.dottedOpen': 'dotted -.-',
     'edge.thick': 'thick ==>',
     'edge.both': 'two-way <-->',
+    'edge.invisible': 'invisible ~~~',
 
     'color.default': 'default',
     'color.blue': 'blue',
@@ -154,6 +175,24 @@ const STRINGS = {
 
     'tb.dir': 'Smer',
     'tb.addNode': '+ Uzol',
+    'zoom.in.title': 'Priblížiť (⌘+, alebo ⌘ + koliesko / roztiahnutie prstami)',
+    'zoom.out.title': 'Oddialiť (⌘−)',
+    'zoom.reset.title': 'Späť na 100 % (⌘0)',
+    'zoom.fit': 'Celý',
+    'zoom.fit.title': 'Zobraziť celý diagram',
+    'pzoom.in.title': 'Priblížiť náhľad (alebo ⌘ + koliesko / prsty nad náhľadom)',
+    'pzoom.out.title': 'Oddialiť náhľad',
+    'pzoom.reset.title': 'Prepnúť medzi „na šírku“ a 100 %',
+    'pzoom.fit': 'Na šírku',
+    'split.title': 'Ťahaním zmeníš veľkosť; dvojklik = pôvodná',
+    'tb.group': 'Skupina',
+    'tb.group.title': 'Vloží vybrané uzly do nového subgraphu (⌘G); bez výberu pridá prázdny',
+    'tb.ungroup': 'Zrušiť skupinu',
+    'tb.ungroup.title': 'Odstráni rámček vybraného subgraphu, obsah zostane (⇧⌘G)',
+    'tb.layout': 'Rozložiť',
+    'tb.layout.title': 'Usporiada diagram tak, ako ho rozloží Mermaid (ako v náhľade)',
+    'group.default': 'Skupina',
+    'toast.layoutFailed': 'Automatické rozloženie nie je dostupné (chyba v mermaid kóde alebo sa nenačítal mermaid.js)',
     'tb.text': 'Text',
     'tb.shape': 'Tvar',
     'tb.color': 'Farba',
@@ -161,13 +200,15 @@ const STRINGS = {
     'tb.delete': 'Zmazať',
     'tb.undo.title': 'Späť (⌘Z)',
     'tb.redo.title': 'Znova (⇧⌘Z)',
-    'prop.placeholder': 'vyber uzol / spojenie',
+    'prop.placeholder': 'vyber uzol / spojenie / skupinu',
     'prop.edgePlaceholder': 'popis spojenia (nepovinný)',
 
     'hint': '<b>Dvojklik</b> na plochu = nový uzol · ' +
       '<b>ťahaj z bodky</b> (alebo Shift + ťahaj uzol) = spojenie, pustenie do prázdna vytvorí nový uzol · ' +
       '<b>dvojklik</b> na uzol/spojenie = úprava textu (<code>&lt;br&gt;</code> = nový riadok) · ' +
       '<b>ťahanie po prázdnej ploche</b> = označiť · <b>⌘/Ctrl + klik</b> = pridať k výberu · <b>⌘A</b> = označiť všetko · ' +
+      '<b>⌘G</b> = skupina (subgraph) z výberu; uzol pretiahnutý do / z rámčeka = pridať / odobrať; ťahanie za nadpis = presun rámčeka · ' +
+      '<b>⌘ + koliesko</b> alebo prsty = zoom (⌘+ / ⌘− / ⌘0) · ' +
       '<b>⌘C / ⌘X / ⌘V</b> = kopírovať / vystrihnúť / vložiť (aj medzi záložkami) · ' +
       '<b>Del</b> = zmazať · <b>⌘Z</b> = späť · <b>⌘S</b> = uložiť',
 
@@ -175,7 +216,7 @@ const STRINGS = {
     'code.title': 'Dá sa upravovať: zmeny sa prejavia na plátne aj v náhľade',
     'code.synced': 'Dá sa upravovať – text a plátno sú zosúladené',
     'code.error': 'Neprenesené na plátno: {0}',
-    'code.warnUnsupported': 'subgraph / direction plátno nepodporuje, boli vynechané',
+    'code.warnUnsupported': 'niektoré riadky plátno nepodporuje, boli vynechané',
     'btn.copy': 'Kopírovať',
     'btn.copyQuarto': 'Kopírovať pre Quarto',
     'btn.copyQuarto.title': 'Obalí kód do bloku ```{mermaid} … ```',
@@ -206,6 +247,7 @@ const STRINGS = {
     'edge.dottedOpen': 'bodkovaná -.-',
     'edge.thick': 'hrubá ==>',
     'edge.both': 'obojsmerná <-->',
+    'edge.invisible': 'neviditeľná ~~~',
 
     'color.default': 'predvolená',
     'color.blue': 'modrá',

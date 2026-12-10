@@ -44,7 +44,20 @@ Aplikácia otvorí editor v samostatnom okne Google Chrome alebo Microsoft Edge,
 - **Dvojklik na uzol alebo šípku** upraví jej text priamo na plátne; nové uzly sa otvoria na písanie hneď.
   **Enter** = hotovo, **Shift+Enter** = nový riadok, **Esc** = zrušiť; **Enter** na označenom prvku otvorí úpravu tiež.
 - Tvar, farbu, typ šípky a smer nastavíš v paneli nástrojov; **Delete** zmaže výber, **⌘Z / ⇧⌘Z** späť / znova.
+- **Zoom:** ⌘/Ctrl + koliesko myši alebo roztiahnutie prstami na touchpade približuje okolo kurzora; ďalej ⌘+ / ⌘− / ⌘0 alebo tlačidlá v pravom dolnom rohu plátna (**Celý** zobrazí celý diagram). Každá záložka má vlastný zoom.
+- Predel medzi plátnom a pravým panelom aj predel medzi kódom a náhľadom sa dajú posúvať ťahaním; dvojklik ich vráti na pôvodné miesto.
+- Náhľad má vlastný zoom (−, + a **Na šírku** = prispôsobiť šírke panela / 100 %), aj cez ⌘ + koliesko alebo prsty nad náhľadom.
 - V hlavičke je zobrazená verzia programu.
+
+## Skupiny (subgraph)
+
+- **Skupina** (⌘G) vloží označené uzly do nového rámčeka (`subgraph … end`) a otvorí jeho nadpis na písanie; bez výberu pridá prázdny rámček.
+  Rámčeky sa dajú vnárať: rámček z uzlov, ktoré sú v inom rámčeku, zostane v ňom.
+- Rámček sa prispôsobuje obsahu. **Uzol pretiahnutý do rámčeka** sa doň pridá, **vytiahnutý von** sa z neho odoberie; **ťahanie za nadpis** (alebo okraj) presunie rámček aj s obsahom.
+- **Dvojklik na nadpis** premenuje rámček; **Delete** zmaže rámček aj s obsahom, **Zrušiť skupinu** (⇧⌘G) odstráni iba rámček.
+- Pri načítaní kódu sa zachová `subgraph id["nadpis"]`, vnorené subgraphy, `direction` vnútri subgraphu, spojenia na subgraph (`A --> S1`) a neviditeľné spojenia `~~~`.
+- Riadky `classDef` / `class` / `style` (aj `A:::meno`) sa na plátne zobrazia s rovnakou výplňou, okrajom a čiarkovaním ako v Mermaide.
+- Diagram otvorený bez uloženého rozloženia editora sa usporiada tak, ako ho rozloží Mermaid; tlačidlo **Rozložiť** to kedykoľvek zopakuje.
 
 ## Záložky, označovanie a kopírovanie
 
@@ -62,7 +75,7 @@ Aplikácia otvorí editor v samostatnom okne Google Chrome alebo Microsoft Edge,
 - Tvoj text (formátovanie, poradie, `%%` komentáre) ostáva, kým diagram nezmeníš graficky; grafická zmena kód vygeneruje nanovo.
 - Existujúce uzly si ponechajú pozíciu na plátne; nové sa umiestnia vedľa uzla, s ktorým sú spojené.
 - Prenesie sa len kód, ktorý prijme Mermaid – inak sa pod kódom ukáže chyba a plátno ostane v poslednom platnom stave.
-- Riadky `classDef`, `class`, `click`, `linkStyle` a `style` s inými farbami sa zachovajú; `subgraph` a `direction` plátno nepodporuje.
+- Riadky `classDef`, `class`, `click`, `linkStyle` a `style` s inými farbami sa zachovajú; bloky `subgraph … end` sa na plátne zobrazia ako rámčeky.
 - **Enter** zachová odsadenie, **Tab / ⇧Tab** odsadí alebo vráti aktuálne riadky, **Esc** opustí panel; ⌘Z po opustení panelu vráti celú úpravu textu.
 
 ## Myšlienkové mapy (mindmap)

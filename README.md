@@ -44,7 +44,20 @@ The app opens the editor in its own Google Chrome or Microsoft Edge window, othe
 - **Double-click a node or a link** edits its text right on the canvas; new nodes open for typing immediately.
   **Enter** = done, **Shift+Enter** = new line, **Esc** = cancel; **Enter** on a selected item opens the text box too.
 - Shape, color, link type and direction are set in the toolbar; **Delete** removes the selection, **⌘Z / ⇧⌘Z** undo / redo.
+- **Zoom:** ⌘/Ctrl + mouse wheel or a trackpad pinch zooms around the pointer; ⌘+ / ⌘− / ⌘0 or the buttons in the bottom-right corner of the canvas (**Fit** shows the whole diagram). Each tab keeps its own zoom.
+- The divider between the canvas and the right panel, and the one between the code and the preview, can be dragged; a double-click returns it to the default position.
+- The preview has its own zoom (−, +, and **Fit** = fit to the panel width / 100 %), also with ⌘ + wheel or a pinch over the preview.
 - The header shows the program version.
+
+## Subgraphs
+
+- **Subgraph** (⌘G) puts the selected nodes into a new frame (`subgraph … end`) and opens its title for typing; with nothing selected it adds an empty frame.
+  Frames can be nested: a frame made from nodes inside another frame stays inside it.
+- The frame follows its content. **Drag a node into a frame** to add it, **drag it out** to remove it; **drag the frame by its title** (or border) to move it with everything inside.
+- **Double-click the title** renames the frame; **Delete** removes the frame together with its content, **Ungroup** (⇧⌘G) removes only the frame.
+- Imported code keeps `subgraph id["title"]`, nested subgraphs, `direction` inside a subgraph, links to a subgraph (`A --> S1`) and invisible links `~~~`.
+- `classDef` / `class` / `style` lines (also `A:::name`) are shown on the canvas with the same fills, borders and dashes as in Mermaid.
+- A diagram opened without a saved editor layout is arranged the way Mermaid lays it out; **Auto-layout** does it again at any time.
 
 ## Tabs, selection and copying
 
@@ -62,7 +75,7 @@ The app opens the editor in its own Google Chrome or Microsoft Edge window, othe
 - Your text (formatting, order, `%%` comments) is kept as long as the diagram is not changed graphically; a graphical change regenerates the code.
 - Existing nodes keep their canvas positions; new nodes are placed next to a linked node.
 - Only code accepted by Mermaid is applied – otherwise the error is shown under the code and the canvas keeps the last valid diagram.
-- `classDef`, `class`, `click`, `linkStyle` and `style` lines with other colors are kept; `subgraph` and `direction` are not supported by the canvas.
+- `classDef`, `class`, `click`, `linkStyle` and `style` lines with other colors are kept; `subgraph … end` blocks become frames on the canvas.
 - **Enter** keeps the indentation, **Tab / ⇧Tab** indent or outdent the current line(s), **Esc** leaves the panel; ⌘Z after leaving the panel undoes the whole text edit.
 
 ## Mindmaps

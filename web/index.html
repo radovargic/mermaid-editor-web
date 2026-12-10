@@ -57,6 +57,9 @@
         </select>
       </label>
       <button id="btnAddNode" data-i18n="tb.addNode">+ Node</button>
+      <button id="btnGroup" data-i18n="tb.group" data-i18n-title="tb.group.title">Subgraph</button>
+      <button id="btnUngroup" disabled data-i18n="tb.ungroup" data-i18n-title="tb.ungroup.title">Ungroup</button>
+      <button id="btnLayout" data-i18n="tb.layout" data-i18n-title="tb.layout.title">Auto-layout</button>
       <span class="sep"></span>
       <label><span data-i18n="tb.text">Text</span> <input id="propText" disabled size="22"></label>
       <label><span data-i18n="tb.shape">Shape</span> <select id="propShape"></select></label>
@@ -67,6 +70,7 @@
       <button id="btnUndo" data-i18n-title="tb.undo.title">↶</button>
       <button id="btnRedo" data-i18n-title="tb.redo.title">↷</button>
     </div>
+    <div id="canvasArea">
     <div id="canvasWrap">
       <svg id="canvas" width="3000" height="2000" xmlns="http://www.w3.org/2000/svg">
         <defs>
@@ -85,8 +89,17 @@
       </svg>
       <textarea id="inplace" class="inplace" hidden spellcheck="false" rows="1"></textarea>
     </div>
+    <div class="zoomBox">
+      <button id="zoomOut" data-i18n-title="zoom.out.title">−</button>
+      <button id="zoomPct" class="zoomPct" data-i18n-title="zoom.reset.title">100 %</button>
+      <button id="zoomIn" data-i18n-title="zoom.in.title">+</button>
+      <button id="zoomFit" data-i18n="zoom.fit" data-i18n-title="zoom.fit.title">Fit</button>
+    </div>
+    </div>
     <div class="hint" data-i18n-html="hint"></div>
   </section>
+
+  <div id="splitV" class="splitter v" data-i18n-title="split.title"></div>
 
   <section id="right">
     <div class="panelHead">
@@ -98,9 +111,15 @@
     </div>
     <textarea id="code" spellcheck="false" wrap="off" data-i18n-title="code.title"></textarea>
     <div id="codeStatus" class="codeStatus"></div>
+    <div id="splitH" class="splitter h" data-i18n-title="split.title"></div>
     <div class="panelHead">
       <span data-i18n="panel.preview">Preview</span>
-      <div><button id="btnSvg" data-i18n="btn.svg" data-i18n-title="btn.svg.title">Download SVG</button></div>
+      <div>
+        <button id="pzoomOut" data-i18n-title="pzoom.out.title">−</button>
+        <button id="pzoomPct" class="zoomPct" data-i18n-title="pzoom.reset.title">Fit</button>
+        <button id="pzoomIn" data-i18n-title="pzoom.in.title">+</button>
+        <button id="btnSvg" data-i18n="btn.svg" data-i18n-title="btn.svg.title">Download SVG</button>
+      </div>
     </div>
     <div id="preview"></div>
   </section>
